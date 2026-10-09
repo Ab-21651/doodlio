@@ -13,7 +13,7 @@ from PIL import Image, UnidentifiedImageError
 
 from . import templates
 from .limbcheck import analyze
-from .segment import cutout, segment, to_rgb
+from .segment import cutout, cutout_box, segment, to_rgb
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_SIDE = 1600
@@ -59,7 +59,17 @@ async def analyze_drawing(file: UploadFile = File(...)):  # noqa: B008
     out["cutout"] = None
     if report.accepted:
         rgb = to_rgb(img)
-        rgba = cutout(rgb, segment(rgb))
+        seg = segment(rgb)
+        rgba = cutout(rgb, seg)
+        cx0, cy0, cx1, cy1 = cutout_box(rgb.shape, seg.bbox)
+        bx0, by0, bx1, by1 = seg.bbox
+        out["tips"] = [
+            [
+                (bx0 + fx * (bx1 - bx0) - cx0) / (cx1 - cx0),
+                (by0 + fy * (by1 - by0) - cy0) / (cy1 - cy0),
+            ]
+            for fx, fy in report.tips
+        ]
         buf = io.BytesIO()
         Image.fromarray(rgba).save(buf, "PNG")
         out["cutout"] = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
