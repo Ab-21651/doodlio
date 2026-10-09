@@ -99,11 +99,15 @@ def segment(rgb: np.ndarray) -> Segmentation:
     return Segmentation(keep, bbox, others, contrast, warnings)
 
 
+def cutout_box(shape: tuple[int, int], bbox: tuple[int, int, int, int], pad: int = 6):
+    h, w = shape[:2]
+    x0, y0, x1, y1 = bbox
+    return max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad)
+
+
 def cutout(rgb: np.ndarray, seg: Segmentation, pad: int = 6) -> np.ndarray:
     """RGBA crop of the character with the background made transparent."""
-    x0, y0, x1, y1 = seg.bbox
-    h, w = rgb.shape[:2]
-    x0, y0, x1, y1 = max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad)
+    x0, y0, x1, y1 = cutout_box(rgb.shape, seg.bbox, pad)
     m = seg.mask[y0:y1, x0:x1].astype(np.uint8)
     m = cv2.dilate(m, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)))
     filled = ndi.binary_fill_holes(m).astype(np.float32)
