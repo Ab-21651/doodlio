@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doodlio: Draw a character. Then move it like you.</title>
+<meta name="description" content="Doodlio finds the skeleton inside your hand-drawn character automatically.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#top" aria-label="Doodlio"><span>D</span><span>o</span><span>o</span><span>d</span><span>l</span><span>i</span><span>o</span></a>
+  <div class="links">
+    <a href="#how">How it works</a><a href="#who">Who it's for</a><a href="#safety">Safety</a>
+    <a class="btn pink" href="creator.html">Open the creator</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top"><div class="wrap">
+  <div>
+    <h1>Draw a character. Then <em>move it like you.</em></h1>
+    <p class="sub">Doodlio finds the skeleton inside your hand-drawn character automatically. Then your webcam lets you control it with your own body, live.</p>
+    <div class="cta">
+      <a class="btn" href="creator.html">Upload a drawing</a>
+      <a class="btn ghost" href="#how">See how it works</a>
+    </div>
+    <p class="fine">No drawing skill needed · No rigging · Just a webcam</p>
+  </div>
+  <div class="stage" aria-hidden="true">
+    <div class="blob" style="width:34%;height:34%;background:var(--yellow);top:-4%;right:2%"></div>
+    <div class="blob" style="width:22%;height:22%;background:var(--teal);bottom:4%;left:-2%;animation-delay:-2s"></div>
+    <div class="blob" style="width:16%;height:16%;background:var(--pink);top:30%;left:-4%;animation-delay:-4s"></div>
+    <div class="paperframe"></div>
+    <svg viewBox="0 0 460 460" fill="none" stroke="#2b2250" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <g class="fig">
+        <circle cx="230" cy="120" r="38" fill="#fff"/>
+        <circle cx="217" cy="114" r="4" fill="#2b2250"/><circle cx="243" cy="114" r="4" fill="#2b2250"/>
+        <path d="M216 133q14 12 28 0"/>
+        <path d="M200 190h60l22 110h-104z" fill="#ff4f9a"/>
+        <g class="arm-l"><path d="M204 192 150 235 128 215"/></g>
+        <g class="arm-r"><path d="M256 192 310 235 332 215"/></g>
+        <g class="leg-l"><path d="M214 300 196 372 170 372"/></g>
+        <g class="leg-r"><path d="M246 300 264 372 290 372"/></g>
+        <g stroke="#fff" stroke-width="3">
+          <circle class="joint" cx="230" cy="160" r="9"/>
+          <circle class="joint" cx="204" cy="192" r="9" style="animation-delay:.15s"/><circle class="joint" cx="256" cy="192" r="9" style="animation-delay:.3s"/>
+          <circle class="joint" cx="150" cy="235" r="9" style="animation-delay:.45s"/><circle class="joint" cx="310" cy="235" r="9" style="animation-delay:.6s"/>
+          <circle class="joint" cx="214" cy="300" r="9" style="animation-delay:.75s"/><circle class="joint" cx="246" cy="300" r="9" style="animation-delay:.9s"/>
+        </g>
+      </g>
+    </svg>
+  </div>
+</div></header>
+
+<section id="how"><div class="wrap">
+  <h2>How it works</h2>
+  <p class="lead">Four steps from paper to puppet.</p>
+  <div class="steps">
+    <div class="step rev"><div class="n">1</div><h3>Draw a character</h3><p>On paper or on screen, any person-shaped figure.</p></div>
+    <div class="step rev"><div class="n">2</div><h3>Upload a photo</h3><p>Doodlio lifts your character off the page.</p></div>
+    <div class="step rev"><div class="n">3</div><h3>Meet its skeleton</h3><p>It detects joints and builds a bendable puppet from your real drawing.</p></div>
+    <div class="step rev"><div class="n">4</div><h3>Move it live <span class="soon">Coming soon</span></h3><p>Stand in front of your webcam and the drawing copies you.</p></div>
+  </div>
+</div></section>
+
+<section class="diff"><div class="wrap">
+  <h2>What makes Doodlio different</h2>
+  <p class="lead">&nbsp;</p>
+  <div class="cards">
+    <div class="card rev"><div class="emoji">🦴</div><h3>No manual rigging</h3><p>The skeleton is found automatically. You never place a single joint.</p></div>
+    <div class="card rev"><div class="emoji">🕺</div><h3>Driven by your body</h3><p>Not preset dance clips: your own movement, live.</p></div>
+    <div class="card rev"><div class="emoji">✏️</div><h3>Your own drawing</h3><p>Wobbly lines and odd proportions welcome.</p></div>
+  </div>
+</div></section>
+
+<section id="who"><div class="wrap">
+  <h2>Who it's for</h2>
+  <p class="lead">&nbsp;</p>
+  <div class="cards">
+    <div class="card rev"><div class="emoji">🧒</div><h3>Kids</h3><p>Watch your own drawing come to life and dance with you.</p></div>
+    <div class="card rev"><div class="emoji">🍎</div><h3>Teachers</h3><p>A quick way to turn student drawings into something that moves.</p></div>
+    <div class="card rev"><div class="emoji">🎨</div><h3>Creators</h3><p>Animate characters without rigging or keyframes.</p></div>
+  </div>
+</div></section>
+
+<section class="hood"><div class="wrap">
+  <h2>Under the hood</h2>
+  <p class="lead">Computer vision finds your character and its joints. Your webcam pose is turned into joint angles, and those angles move the drawing's skeleton, frame by frame.</p>
+  <div class="pipeline"><span>Drawing</span><i>→</i><span>Character cut-out</span><i>→</i><span>Limb check</span><i>→</i><span>Skeleton</span><i>→</i><span>Webcam pose</span><i>→</i><span>Live puppet</span></div>
+</div></section>
+
+<section class="safe" id="safety"><div class="wrap">
+  <h2>Safety and privacy</h2>
+  <div class="box"><ul>
+    <li>Your webcam is used only to read your pose. It isn't stored by default, and an on-screen indicator shows when it's on.</li>
+    <li>Chat, when available, uses a tightly limited, kid-safe prompt.</li>
+    <li><small>Drawings you upload are checked in memory and are not saved on our server. Webcam control and chat are not live yet.</small></li>
+  </ul></div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>Ready when your drawing is.</h2>
+  <a class="btn" href="creator.html">Upload a drawing</a>
+</div></section>
+
+<footer><div class="wrap">
+  <p><a href="#">Privacy</a> · <a href="#">Terms</a> · <a href="#">Contact</a></p>
+  <p>University project, FAST NUCES FYP 2026. Abdullah Attique, Minahil Rizwan, Talha Akram. Supervisor: Ahmad Raza.</p>
+</div></footer>
+<script>
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.15});
+document.querySelectorAll('.rev').forEach((el,i)=>{el.style.transitionDelay=(i%4)*80+'ms';io.observe(el)});
+</script>
+</body>
+</html>

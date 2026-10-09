@@ -61,3 +61,20 @@ def test_oversize_rejected():
         "/api/analyze", files={"file": ("x.png", b"0" * (9 * 1024 * 1024), "image/png")}
     )
     assert r.status_code == 413
+
+
+def test_tip_positions_land_on_the_cutout():
+    import numpy as np
+
+    r = upload(render(Spec("stick", 2, 2, seed=14))).json()
+    import base64
+
+    cut = Image.open(io.BytesIO(base64.b64decode(r["cutout"].split(",", 1)[1])))
+    alpha = np.asarray(cut.convert("RGBA"))[..., 3]
+    h, w = alpha.shape
+    assert len(r["tips"]) == 4
+    for x, y in r["tips"]:
+        assert 0 <= x <= 1 and 0 <= y <= 1
+        py, px = min(h - 1, int(y * h)), min(w - 1, int(x * w))
+        # a limb tip sits on the (filled) character, give or take a few pixels
+        assert alpha[max(0, py - 6) : py + 7, max(0, px - 6) : px + 7].max() > 0
