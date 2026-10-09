@@ -41,7 +41,9 @@ class Report:
     legs: int = 0
     confidence: float = 0.0
     message: str = ""
-    tips: list[tuple[float, float]] = field(default_factory=list)  # normalised 0..1 in the cut-out
+    tips: list[tuple[float, float]] = field(
+        default_factory=list
+    )  # fractions 0..1 of the character's bounding box
     skeleton: list[list[tuple[float, float]]] = field(default_factory=list)
     bbox: tuple[int, int, int, int] = (0, 0, 0, 0)
 
@@ -233,7 +235,12 @@ def analyze(img: Image.Image) -> Report:
         "missing_limb": "This character seems to be missing an arm or a leg.",
         "extra_limb": "This character seems to have an extra arm or leg.",
     }[verdict]
-    pts = [(float(x) / NORM, float(y) / NORM) for y, x in tips]
+    bw, bh = seg.bbox[2] - seg.bbox[0], seg.bbox[3] - seg.bbox[1]
+
+    def frac(y, x):  # position inside the character's bounding box, 0..1
+        return (float(x) - ox) / scale / bw, (float(y) - oy) / scale / bh
+
+    pts = [frac(y, x) for y, x in tips]
     sk_pts = [
         [
             (float(x) / NORM, float(y) / NORM)

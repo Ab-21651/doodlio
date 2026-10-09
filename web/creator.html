@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doodlio creator: choose your character</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="index.html" aria-label="Doodlio home"><span>D</span><span>o</span><span>o</span><span>d</span><span>l</span><span>i</span><span>o</span></a>
+  <div class="links"><a href="index.html#how">How it works</a><a href="index.html#safety">Safety</a></div>
+</div></nav>
+
+<main class="creator"><div class="wrap">
+  <div class="crumbs" aria-label="Steps"><span class="on">1 · Choose your character</span><span>2 · Meet its skeleton</span><span>3 · Move it live <b class="soon">Coming soon</b></span></div>
+
+  <div class="panel" id="choose">
+    <h1 style="font-size:2.2rem">Choose your character</h1>
+    <p class="hint">Draw a person-shaped figure with two arms and two legs, or upload a photo of your drawing. We check it before we build the puppet.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-pane="upload">📷 Upload a drawing</button>
+      <button class="tab" role="tab" aria-selected="false" data-pane="draw">✏️ Draw here</button>
+      <button class="tab" role="tab" aria-selected="false" data-pane="tpl">🧩 Start from a template</button>
+    </div>
+
+    <div class="pane" id="pane-upload">
+      <label class="drop" id="drop" for="file"><div><div class="big">🖼️</div><strong>Drop a photo here or tap to choose</strong><br><span class="hint">PNG or JPG, up to 8 MB. Dark lines on plain paper work best.</span></div></label>
+      <input type="file" id="file" accept="image/*" class="sr">
+      <div id="upPreview" class="preview" hidden style="margin-top:14px"><img alt="Your chosen drawing" id="upImg"></div>
+    </div>
+
+    <div class="pane" id="pane-draw" hidden>
+      <div class="tools" id="tools">
+        <button class="sw on" style="background:#241b3a" data-c="#241b3a" aria-label="Black"></button>
+        <button class="sw" style="background:#ff4f9a" data-c="#ff4f9a" aria-label="Pink"></button>
+        <button class="sw" style="background:#3b82f6" data-c="#3b82f6" aria-label="Blue"></button>
+        <button class="sw" style="background:#12c2b0" data-c="#12c2b0" aria-label="Teal"></button>
+        <button class="sw" style="background:#ff8a3d" data-c="#ff8a3d" aria-label="Orange"></button>
+        <button class="sw" style="background:#8b5cf6" data-c="#8b5cf6" aria-label="Purple"></button>
+        <button class="tool on" data-size="6">Pen</button><button class="tool" data-size="16">Fat pen</button><button class="tool" id="eraser">Eraser</button>
+        <button class="tool" id="undo">↶ Undo</button><button class="tool" id="clear">Clear</button>
+      </div>
+      <canvas id="pad" width="640" height="640" aria-label="Drawing canvas"></canvas>
+      <p class="hint" id="guideNote" hidden>The faint figure is a guide to trace. It is not part of your drawing.</p>
+    </div>
+
+    <div class="pane" id="pane-tpl" hidden>
+      <p class="hint">Pick one to trace, or use it as is.</p>
+      <div class="gal" id="gal0"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn teal" id="check" disabled>Check my character</button>
+      <span class="status" id="status" role="status"></span>
+    </div>
+  </div>
+
+  <div class="panel" id="result" hidden style="margin-top:26px" aria-live="polite">
+    <div class="result">
+      <div class="preview" id="resPrev"></div>
+      <div id="resText"></div>
+    </div>
+    <div id="retry" hidden>
+      <h3 style="margin-top:22px">Try one of these, or draw something similar</h3>
+      <div class="gal" id="gal1"></div>
+    </div>
+  </div>
+</div></main>
+<script src="js/creator.js"></script>
+</body>
+</html>
