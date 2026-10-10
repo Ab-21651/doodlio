@@ -12,7 +12,10 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, UnidentifiedImageError
 
 from . import templates
+from .api_v2 import error_response
+from .api_v2 import router as v2_router
 from .limbcheck import analyze
+from .pipeline.errors import PipelineError
 from .segment import cutout, cutout_box, segment, to_rgb
 
 MAX_BYTES = 8 * 1024 * 1024
@@ -20,6 +23,12 @@ MAX_SIDE = 1600
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 
 app = FastAPI(title="Doodlio", docs_url="/api/docs", openapi_url="/api/openapi.json")
+app.include_router(v2_router)
+
+
+@app.exception_handler(PipelineError)
+async def pipeline_error_handler(_request, exc: PipelineError):
+    return error_response(exc)
 
 
 @app.get("/api/health")
@@ -43,8 +52,9 @@ def template_png(name: str):
     )
 
 
-@app.post("/api/analyze")
+@app.post("/api/analyze", deprecated=True)
 async def analyze_drawing(file: UploadFile = File(...)):  # noqa: B008
+    """DEPRECATED evaluation baseline (classical limb counter). The product flow is /api/v2."""
     data = await file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "Image is larger than 8 MB")

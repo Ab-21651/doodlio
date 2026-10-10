@@ -15,11 +15,11 @@
 </div></nav>
 
 <main class="creator"><div class="wrap">
-  <div class="crumbs" aria-label="Steps"><span class="on">1 · Choose your character</span><span>2 · Meet its skeleton</span><span>3 · Move it live <b class="soon">Coming soon</b></span></div>
+  <div class="crumbs" aria-label="Steps" id="crumbs"><span data-step="choose" class="on">1 · Choose</span><span data-step="frame">2 · Frame it</span><span data-step="skeleton">3 · Meet its skeleton</span><span data-step="animate">4 · Make it move</span></div>
 
   <div class="panel" id="choose">
     <h1 style="font-size:2.2rem">Choose your character</h1>
-    <p class="hint">Draw a person-shaped figure with two arms and two legs, or upload a photo of your drawing. We check it before we build the puppet.</p>
+    <p class="hint">Upload a photo of your drawing or draw one here. Next you will place it in a frame so the whole character is visible.</p>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" data-pane="upload">📷 Upload a drawing</button>
       <button class="tab" role="tab" aria-selected="false" data-pane="draw">✏️ Draw here</button>
@@ -27,8 +27,8 @@
     </div>
 
     <div class="pane" id="pane-upload">
-      <label class="drop" id="drop" for="file"><div><div class="big">🖼️</div><strong>Drop a photo here or tap to choose</strong><br><span class="hint">PNG or JPG, up to 8 MB. Dark lines on plain paper work best.</span></div></label>
-      <input type="file" id="file" accept="image/*" class="sr">
+      <label class="drop" id="drop" for="file"><div><div class="big">🖼️</div><strong>Drop a photo here or tap to choose</strong><br><span class="hint">PNG, JPG or WebP, up to 8 MB. Dark lines on plain paper work best.</span></div></label>
+      <input type="file" id="file" accept="image/png,image/jpeg,image/webp" class="sr">
       <div id="upPreview" class="preview" hidden style="margin-top:14px"><img alt="Your chosen drawing" id="upImg"></div>
     </div>
 
@@ -53,19 +53,77 @@
     </div>
 
     <div class="actions">
-      <button class="btn teal" id="check" disabled>Check my character</button>
+      <button class="btn teal" id="check" disabled>Continue to framing</button>
       <span class="status" id="status" role="status"></span>
     </div>
   </div>
 
-  <div class="panel" id="result" hidden style="margin-top:26px" aria-live="polite">
-    <div class="result">
-      <div class="preview" id="resPrev"></div>
-      <div id="resText"></div>
+  <div class="panel" id="frame" hidden>
+    <h1 style="font-size:2.2rem">Frame your character</h1>
+    <p class="hint">Move and resize the drawing so the <b>whole character</b> sits inside the square. Zoom in until the edge of the paper is outside the square: the paper must not be inside it.</p>
+    <div class="framewrap">
+      <div>
+        <div id="fv" class="fv" tabindex="0" role="application" aria-label="Frame. Drag to move, scroll or use plus and minus to resize, arrow keys to nudge.">
+          <img id="fimg" alt="Your drawing" draggable="false">
+          <div class="guide" aria-hidden="true"></div>
+        </div>
+      </div>
+      <div class="fctl">
+        <label for="zoom"><b>Size</b></label>
+        <input id="zoom" type="range" min="-100" max="100" value="0" aria-label="Resize drawing">
+        <div class="actions" style="margin-top:6px">
+          <button class="btn ghost" id="fzin" aria-label="Bigger">＋</button>
+          <button class="btn ghost" id="fzout" aria-label="Smaller">－</button>
+          <button class="btn ghost" id="freset">Reset</button>
+        </div>
+        <div id="fwarn" class="fwarn" role="status" aria-live="polite"></div>
+        <div class="actions">
+          <button class="btn ghost" id="fback">Back</button>
+          <button class="btn teal" id="fcontinue" disabled>Continue</button>
+        </div>
+        <p class="hint" id="fstatus" role="status"></p>
+      </div>
     </div>
-    <div id="retry" hidden>
-      <h3 style="margin-top:22px">Try one of these, or draw something similar</h3>
-      <div class="gal" id="gal1"></div>
+  </div>
+
+  <div class="panel" id="skeleton" hidden>
+    <h1 style="font-size:2.2rem">Meet its skeleton</h1>
+    <p class="hint">Meta's pose model placed these joints. Drag any dot that is in the wrong place, then press <b>Looks right</b>.</p>
+    <div class="framewrap">
+      <div class="sk" id="skbox">
+        <img id="skimg" alt="Your framed drawing" draggable="false">
+        <svg id="sksvg" viewBox="0 0 1000 1000" aria-label="Skeleton joints"></svg>
+      </div>
+      <div class="fctl">
+        <ul class="legend">
+          <li><i class="d ok"></i>found</li><li><i class="d uncertain"></i>not sure</li>
+          <li><i class="d absent"></i>missing</li><li><i class="d user_confirmed"></i>you checked it</li>
+        </ul>
+        <div id="skwarn" class="fwarn" role="status" aria-live="polite"></div>
+        <p class="hint" id="skinfo"></p>
+        <div class="actions">
+          <button class="btn ghost" id="skback">Back to framing</button>
+          <button class="btn teal" id="skok">Looks right</button>
+        </div>
+        <p class="hint" id="skstatus" role="status"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="animate" hidden>
+    <h1 style="font-size:2.2rem">Make it move</h1>
+    <div class="framewrap">
+      <div class="preview" id="animprev"><span class="hint">Pick a move and press Animate.</span></div>
+      <div class="fctl">
+        <label for="motion"><b>Move</b></label>
+        <select id="motion" aria-label="Animation"></select>
+        <div class="actions">
+          <button class="btn ghost" id="anback">Back to skeleton</button>
+          <button class="btn teal" id="animgo">Animate</button>
+        </div>
+        <p class="hint" id="anstatus" role="status" aria-live="polite"></p>
+        <div class="actions"><button class="btn ghost" id="startover">Start over (deletes this session)</button></div>
+      </div>
     </div>
   </div>
 </div></main>

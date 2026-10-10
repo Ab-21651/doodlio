@@ -1,0 +1,14 @@
+# UNTESTED in the Doodlio sandbox. Usage (from the repo root):
+#   scripts/fetch_pose_model.sh                       # once: downloads ./models/*.mar (375 MB)
+#   docker compose -f docker/torchserve/compose.yaml up --build
+# Ports are bound to loopback only: drawings never leave your machine.
+services:
+  torchserve:
+    build: .
+    image: doodlio/meta-pose-torchserve:local
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ../../models:/home/torchserve/model-store:ro
+    restart: unless-stopped
