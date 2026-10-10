@@ -76,6 +76,15 @@ Env: `DOODLIO_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome DOODLI
 * `docker/torchserve/*` and `scripts/fetch_pose_model.sh` have never been executed.
 * No real drawing has gone upload -> Meta pose -> animation. **No end-to-end claim is made.**
 
+## Phase 3 attempt on the Victus 15 (2026-10-10, in progress)
+Pre-flight (read-only) found, and what was done about it:
+* GPU unusable (driver/library mismatch, no NVIDIA container toolkit) -> **CPU build** (`+cpu` wheels, `TORCH_VARIANT` build arg). A reboot was NOT done.
+* Docker daemon runs with `iptables: false` -> `docker/torchserve/compose.hostnet.yaml` + `config.hostnet.properties` (host network, loopback-bound); build with `docker build --network=host`. (`docker compose build` needs `--allow=network.host` via bake, so use plain `docker build`.)
+* Base image is Debian 11; its security mirror returns 404 -> Dockerfile now uses `archive.debian.org`. First build failed on this; fixed.
+* Docker data stays on `/` (about 20 GB free); not moved. Clone + model live on `/run/media/talha/Games/doodlio-work/doodlio`.
+* Model downloaded there; size matches 374,824,711 bytes (no checksum published, so size is the only check).
+* Build step 4 (torch/mmcv install) was reached; build result not yet known.
+
 ## Blockers
 1. No Docker daemon in the cloud sandbox; starting `dockerd` was denied and not worked around.
 2. Model archive not downloaded (375 MB) - needs your approval.
