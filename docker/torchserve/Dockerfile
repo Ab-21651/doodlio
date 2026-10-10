@@ -8,7 +8,13 @@
 # mmpose 0.29.0): they are what the .mar archive was built against.
 FROM continuumio/miniconda3:24.1.2-0
 
-RUN mkdir -p /usr/share/man/man1 && \
+# The base image is Debian 11 (bullseye), whose live mirrors no longer carry its security
+# updates (apt fails with 404). Point apt at Debian's archive; the base image stays unchanged.
+RUN sed -i -e '/bullseye-updates/d' \
+      -e 's|http://deb.debian.org/debian-security|http://archive.debian.org/debian-security|g' \
+      -e 's|http://deb.debian.org/debian|http://archive.debian.org/debian|g' /etc/apt/sources.list && \
+    echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99archive && \
+    mkdir -p /usr/share/man/man1 && \
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
       ca-certificates curl default-jre git gcc build-essential \
