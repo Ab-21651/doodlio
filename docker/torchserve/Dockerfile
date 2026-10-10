@@ -4,7 +4,7 @@
 #   * only the POSE ESTIMATOR is served (Doodlio's manual framing replaces Meta's detector);
 #   * the 375 MB model is NOT downloaded during the build. Run scripts/fetch_pose_model.sh
 #     yourself and the compose file mounts ./models into the container.
-# Meta's pins are kept (python 3.8.13, torch 2.0.0, mmdet 2.27.0, mmcv-full 1.7.0 except see below,
+# Meta's pins are kept (python 3.8.13, torch 2.0.0, mmdet 2.27.0, mmcv-full 1.7.0,
 # mmpose 0.29.0): they are what the .mar archive was built against.
 FROM continuumio/miniconda3:24.1.2-0
 
@@ -28,13 +28,14 @@ RUN conda install python=3.8.13 -y
 ARG TORCH_VARIANT=cpu
 RUN pip install torch==2.0.0+${TORCH_VARIANT} torchvision==0.15.1+${TORCH_VARIANT} \
       --index-url https://download.pytorch.org/whl/${TORCH_VARIANT}
-# DEVIATION from Meta's pin (mmcv-full 1.7.0): openmmlab publishes prebuilt CPU wheels only up to
-# 1.7.2 for torch 2.0.0 (1.7.0 would be compiled from source: very slow, RAM hungry). mmdet 2.27.0 and
-# mmpose 0.29.0 both accept mmcv-full >=1.3.x,<1.8.0, and 1.7.1/1.7.2 are patch releases.
-# Exact pin: pass MMCV_VERSION=1.7.0 (needs a wheel for your variant, else it compiles from source).
-ARG MMCV_VERSION=1.7.2
-RUN pip install openmim && \
-    pip install mmcv-full==${MMCV_VERSION} \
+# mmcv-full 1.7.0 is REQUIRED: mmpose 0.29.0 asserts mmcv<=1.7.0 and the workers die on 1.7.1+
+# ("MMCV==1.7.2 is used but incompatible"; seen when this was tried). openmmlab publishes no prebuilt
+# CPU wheel for 1.7.0 + torch 2.0.0, so pip compiles it (CPU ops only). MAX_JOBS caps the parallel
+# compile jobs so a laptop stays usable and does not run out of RAM.
+ARG MMCV_VERSION=1.7.0
+ARG MAX_JOBS=3
+RUN pip install openmim ninja && \
+    MAX_JOBS=${MAX_JOBS} MMCV_WITH_OPS=1 pip install mmcv-full==${MMCV_VERSION} \
       -f https://download.openmmlab.com/mmcv/dist/${TORCH_VARIANT}/torch2.0.0/index.html
 RUN pip install mmdet==2.27.0 && \
     pip install torchserve
