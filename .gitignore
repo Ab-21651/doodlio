@@ -13,3 +13,7 @@ out/
 *.egg-info/
 .env
 .DS_Store
+
+# Meta model archives (download with scripts/fetch_pose_model.sh) and local session data
+models/
+*.mar

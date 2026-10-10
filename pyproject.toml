@@ -8,7 +8,11 @@ requires-python = ">=3.11"
 pythonpath = ["backend"]
 testpaths = ["backend/tests"]
 addopts = "-q"
-markers = ["e2e: browser end-to-end tests (need Playwright + Chromium)"]
+markers = [
+    "e2e: browser end-to-end tests (need Playwright + Chromium)",
+    "meta_render: runs Meta AnimatedDrawings renderer (needs DOODLIO_AD_ROOT + DOODLIO_AD_PYTHON)",
+    "needs_torchserve: needs a live TorchServe with Meta pose model (DOODLIO_TORCHSERVE_URL)",
+]
 
 [tool.ruff]
 line-length = 100

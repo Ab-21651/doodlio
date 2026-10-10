@@ -1,6 +1,6 @@
 """Browser tests: the landing page, then the creator flow with a good and a bad drawing."""
 
-import io
+import os
 import socket
 import threading
 import time
@@ -11,15 +11,41 @@ import uvicorn
 from PIL import Image
 
 from doodlio.api import app
+from doodlio.api_v2 import get_service
+from doodlio.pipeline.service import PipelineService
+from doodlio.pipeline.settings import Settings
 from doodlio.synth import Spec, render
+from tests.conftest import FakePoseEstimator
 
 pytestmark = pytest.mark.e2e
 playwright = pytest.importorskip("playwright.sync_api")
 SHOTS = Path(__file__).resolve().parents[3] / "docs" / "screenshots"
 
 
+class StubRenderer:
+    """TEST DOUBLE for the Meta renderer: writes a tiny GIF. The real one is covered by
+    ``test_render_meta.py`` (marker meta_render)."""
+
+    def status(self):
+        return {"available": True, "problems": [], "motions": ["dab", "wave_hello"]}
+
+    def motions(self):
+        return ["dab", "wave_hello"]
+
+    def render(self, bundle_dir, motion, out_gif):
+        frames = [Image.new("RGB", (64, 64), c) for c in ("white", "pink")]
+        frames[0].save(out_gif, save_all=True, append_images=frames[1:], duration=100, loop=0)
+        return out_gif
+
+
 @pytest.fixture(scope="module")
-def base_url():
+def base_url(tmp_path_factory):
+    # FAKE pose estimator + stub renderer: the browser flow is what is under test here
+    svc = PipelineService(
+        Settings(data_dir=tmp_path_factory.mktemp("sessions")), FakePoseEstimator()
+    )
+    svc.runner = StubRenderer()
+    app.dependency_overrides[get_service] = lambda: svc
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -31,12 +57,15 @@ def base_url():
     yield f"http://127.0.0.1:{port}"
     server.should_exit = True
     t.join(5)
+    app.dependency_overrides.clear()
 
 
 @pytest.fixture(scope="module")
 def page(base_url):
     with playwright.sync_playwright() as p:
-        b = p.chromium.launch()
+        # a pinned Playwright may want a newer Chromium than the machine has: DOODLIO_CHROMIUM
+        exe = os.environ.get("DOODLIO_CHROMIUM")
+        b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch()
         pg = b.new_page(viewport={"width": 1280, "height": 900})
         pg.on("pageerror", lambda e: pytest.fail(f"JS error: {e}"))
         SHOTS.mkdir(parents=True, exist_ok=True)
@@ -70,33 +99,92 @@ def test_landing_has_required_copy(page, base_url):
     assert page.url.endswith("/creator.html")
 
 
-def test_good_drawing_is_accepted(page, base_url, tmp_path):
-    page.goto(base_url + "/creator.html")
-    page.set_input_files("#file", png(Spec("dress", 2, 2, seed=5), tmp_path, "ok.png"))
+def tx(page):
+    return page.evaluate("getComputedStyle(document.querySelector('#fimg')).transform")
+
+
+def to_frame(page, path):
+    page.goto(page.url.split("/creator")[0] + "/creator.html")
+    page.set_input_files("#file", path)
     page.click("#check")
-    page.wait_for_selector(".verdict.ok")
-    assert "4" in page.inner_text("#resText")
-    assert page.locator(".preview .dot").count() == 4
-    page.wait_for_timeout(1800)
-    page.screenshot(path=str(SHOTS / "creator-accepted.png"), full_page=True)
+    page.wait_for_selector("#frame:not([hidden])")
+    page.wait_for_function("document.querySelector('#fimg').complete")
 
 
-def test_missing_limb_is_discarded_with_templates(page, base_url, tmp_path):
+def zoom_in_to_character(page):
+    """Wheel-zoom about the centre until the paper edge leaves the square."""
+    box = page.locator("#fv").bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.wheel(0, -175)  # factor exp(0.0015 * 175) = 1.3
+    page.wait_for_function("!document.querySelector('#fcontinue').disabled", timeout=15000)
+
+
+def test_invalid_file_is_refused_in_the_browser(page, base_url, tmp_path):
     page.goto(base_url + "/creator.html")
-    page.set_input_files("#file", png(Spec("stick", 1, 2, seed=6), tmp_path, "bad.png"))
-    page.click("#check")
-    page.wait_for_selector(".verdict.bad")
-    assert "threw this drawing away" in page.inner_text("#resText")
-    page.wait_for_selector("#gal1 img")
-    assert page.locator("#gal1 button").count() >= 3
-    page.screenshot(path=str(SHOTS / "creator-rejected.png"), full_page=True)
-    page.click("#gal1 button >> nth=0")  # a template becomes a drawing guide
-    assert page.is_visible("#pad")
+    bad = tmp_path / "notes.txt"
+    bad.write_text("hello")
+    page.set_input_files("#file", str(bad))
+    assert "PNG, JPG or WebP" in page.inner_text("#status")
+    assert page.is_disabled("#check")
 
 
-def test_drawn_character_is_analysed(page, base_url):
+def test_frame_step_move_resize_reset_and_warning(page, base_url, tmp_path):
+    page.goto(base_url + "/creator.html")
+    to_frame(page, png(Spec("dress", 2, 2, seed=5), tmp_path, "ok.png"))
+    # whole sheet inside the square: the paper edge would become the "character"
+    page.wait_for_function("document.querySelector('#fwarn').textContent.includes('paper')")
+    assert page.is_disabled("#fcontinue")
+    start = tx(page)
+    zoom_in_to_character(page)  # resize
+    assert tx(page) != start and page.inner_text("#fwarn") == ""
+    box = page.locator("#fv").bounding_box()  # move: drag
+    before = tx(page)
+    page.mouse.move(box["x"] + 200, box["y"] + 200)
+    page.mouse.down()
+    page.mouse.move(box["x"] + 230, box["y"] + 210, steps=4)
+    page.mouse.up()
+    assert tx(page) != before
+    page.click("#freset")  # reset: back to the start and blocked again
+    assert tx(page) == start
+    page.wait_for_function("document.querySelector('#fwarn').textContent.includes('paper')")
+    assert page.is_disabled("#fcontinue")
+    page.screenshot(path=str(SHOTS / "creator-frame.png"), full_page=True)
+
+
+def test_full_flow_upload_frame_skeleton_correct_animate(page, base_url, tmp_path):
+    page.goto(base_url + "/creator.html")
+    to_frame(page, png(Spec("dress", 2, 2, seed=5), tmp_path, "ok.png"))
+    zoom_in_to_character(page)
+    page.click("#fcontinue")
+    page.wait_for_selector("#skeleton:not([hidden])")
+    assert page.locator("#sksvg .jt").count() == 16
+    assert page.locator("#sksvg .bone").count() == 15
+    assert "fake-test-double" in page.inner_text("#skinfo")  # the UI says where joints came from
+    j = page.locator('.jt[data-joint="left_hand"]')
+    b = j.bounding_box()
+    page.mouse.move(b["x"] + b["width"] / 2, b["y"] + b["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(b["x"] + 60, b["y"] - 40, steps=5)
+    page.mouse.up()
+    page.wait_for_selector('.jt.user_confirmed[data-joint="left_hand"]')  # a drag is a confirmation
+    page.click("#skok")
+    page.wait_for_selector("#animate:not([hidden])")
+    assert page.locator("#motion option").count() == 2
+    page.click("#animgo")
+    try:
+        page.wait_for_selector("#animprev img", timeout=15000)
+    except Exception:
+        pytest.fail(f"no animation shown; status text: {page.inner_text('#anstatus')!r}")
+    assert "Done" in page.inner_text("#anstatus")
+    page.click("#startover")
+    page.wait_for_selector("#choose:not([hidden])")
+    assert page.is_disabled("#check")  # the old drawing is gone
+
+
+def test_drawn_character_reaches_the_frame_step(page, base_url):
     page.goto(base_url + "/creator.html")
     page.click("text=Draw here")
+    assert page.is_disabled("#check")  # nothing drawn yet
     box = page.locator("#pad").bounding_box()
     cx, cy, s = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2, box["width"]
     m = page.mouse
@@ -108,21 +196,10 @@ def test_drawn_character_is_analysed(page, base_url):
             m.move(cx + x * s, cy + y * s, steps=6)
         m.up()
 
-    stroke(
-        *[
-            (
-                0.06 * __import__("math").cos(a / 6 * 6.3),
-                -0.33 + 0.06 * __import__("math").sin(a / 6 * 6.3),
-            )
-            for a in range(7)
-        ]
-    )
     stroke((0, -0.27), (0, 0.05))  # torso
     stroke((-0.2, 0.0), (0, -0.2), (0.2, 0.0))  # arms
     stroke((-0.12, 0.3), (0, 0.05), (0.12, 0.3))  # legs
+    assert page.is_enabled("#check")
     page.click("#check")
-    page.wait_for_selector("#result:not([hidden]) .verdict")
-    page.wait_for_timeout(1800)  # let the dots pop in
-    page.screenshot(path=str(SHOTS / "creator-drawn.png"), full_page=True)
-    assert page.locator("#resText .verdict").inner_text().strip() != ""
-    _ = io
+    page.wait_for_selector("#frame:not([hidden])")
+    assert page.is_visible("#fimg")

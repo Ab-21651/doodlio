@@ -59,9 +59,9 @@
   <p class="lead">Four steps from paper to puppet.</p>
   <div class="steps">
     <div class="step rev"><div class="n">1</div><h3>Draw a character</h3><p>On paper or on screen, any person-shaped figure.</p></div>
-    <div class="step rev"><div class="n">2</div><h3>Upload a photo</h3><p>Doodlio lifts your character off the page.</p></div>
-    <div class="step rev"><div class="n">3</div><h3>Meet its skeleton</h3><p>It detects joints and builds a bendable puppet from your real drawing.</p></div>
-    <div class="step rev"><div class="n">4</div><h3>Move it live <span class="soon">Coming soon</span></h3><p>Stand in front of your webcam and the drawing copies you.</p></div>
+    <div class="step rev"><div class="n">2</div><h3>Frame it</h3><p>Upload a photo or draw here, then move and resize it so your whole character fits the frame.</p></div>
+    <div class="step rev"><div class="n">3</div><h3>Meet its skeleton</h3><p>Meta’s pose model finds the joints and builds a bendable puppet from your real drawing. Drag any joint that is off.</p></div>
+    <div class="step rev"><div class="n">4</div><h3>Make it move</h3><p>Pick a dance and watch your drawing animate. Live webcam control is <span class="soon">Coming soon</span></p></div>
   </div>
 </div></section>
 
@@ -69,7 +69,7 @@
   <h2>What makes Doodlio different</h2>
   <p class="lead">&nbsp;</p>
   <div class="cards">
-    <div class="card rev"><div class="emoji">🦴</div><h3>No manual rigging</h3><p>The skeleton is found automatically. You never place a single joint.</p></div>
+    <div class="card rev"><div class="emoji">🦴</div><h3>No manual rigging</h3><p>The skeleton is found automatically. You only nudge a joint if it landed in the wrong place.</p></div>
     <div class="card rev"><div class="emoji">🕺</div><h3>Driven by your body</h3><p>Not preset dance clips: your own movement, live.</p></div>
     <div class="card rev"><div class="emoji">✏️</div><h3>Your own drawing</h3><p>Wobbly lines and odd proportions welcome.</p></div>
   </div>
@@ -87,8 +87,8 @@
 
 <section class="hood"><div class="wrap">
   <h2>Under the hood</h2>
-  <p class="lead">Computer vision finds your character and its joints. Your webcam pose is turned into joint angles, and those angles move the drawing's skeleton, frame by frame.</p>
-  <div class="pipeline"><span>Drawing</span><i>→</i><span>Character cut-out</span><i>→</i><span>Limb check</span><i>→</i><span>Skeleton</span><i>→</i><span>Webcam pose</span><i>→</i><span>Live puppet</span></div>
+  <p class="lead">Classical image processing cuts your character out, Meta’s pretrained pose model finds its joints, and Meta’s AnimatedDrawings builds a mesh and moves it. Live webcam control is the next step.</p>
+  <div class="pipeline"><span>Drawing</span><i>→</i><span>Frame</span><i>→</i><span>Character cut-out</span><i>→</i><span>Pose model</span><i>→</i><span>Skeleton</span><i>→</i><span>Animation</span></div>
 </div></section>
 
 <section class="safe" id="safety"><div class="wrap">
@@ -96,7 +96,7 @@
   <div class="box"><ul>
     <li>Your webcam is used only to read your pose. It isn't stored by default, and an on-screen indicator shows when it's on.</li>
     <li>Chat, when available, uses a tightly limited, kid-safe prompt.</li>
-    <li><small>Drawings you upload are checked in memory and are not saved on our server. Webcam control and chat are not live yet.</small></li>
+    <li><small>While you work, your drawing is kept in a temporary session on the server. It is deleted when you press Start over, or automatically after an hour. The pose model runs on the same machine, so your drawing is not sent anywhere else. Webcam control and chat are not live yet.</small></li>
   </ul></div>
 </div></section>
 
