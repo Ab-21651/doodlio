@@ -3,7 +3,7 @@
   const API = 'api/v2';
   const MAX_BYTES = 8 * 1024 * 1024;
   const TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-  const STEPS = ['choose', 'frame', 'skeleton', 'animate'];
+  const STEPS = ['choose', 'frame', 'skeleton', 'mesh'];
 
   // frame = side of the square frame in server pixels; fit = scale at which the whole drawing fits
   const S = { sid: null, frame: 1000, fit: 1, work: [1, 1], t: { scale: 1, tx: 0, ty: 0 }, ok: false };
@@ -300,43 +300,48 @@
     try {
       render(await call(`/sessions/${S.sid}/skeleton`, json('PUT', { confirm_all: true })));
       $('#skstatus').textContent = '';
-      await openAnimate();
+      openMesh();
     } catch (err) { $('#skstatus').textContent = err.message; }
   });
 
-  /* ---------- 4. animate (Meta mesh / retarget / render) ---------- */
-  async function openAnimate() {
-    const sel = $('#motion');
-    if (!sel.options.length) {
-      try {
-        const m = (await call('/motions')).motions;
-        m.forEach((n) => sel.add(new Option(n.replace(/_/g, ' '), n)));
-        if (!m.length) $('#anstatus').textContent = 'The animation renderer is not set up on this server (see the README).';
-      } catch (err) { $('#anstatus').textContent = err.message; }
-    }
-    go('animate');
+  /* ---------- 4. mesh over body (Meta's mesh + bone binding; no animation) ---------- */
+  let view = 'mesh_overlay.png';
+  function openMesh() { go('mesh'); }
+  function showView(name) {
+    view = name;
+    $('#vwire').setAttribute('aria-selected', name === 'mesh_overlay.png');
+    $('#vbind').setAttribute('aria-selected', name === 'mesh_binding.png');
+    const img = new Image(); img.alt = name === 'mesh_overlay.png' ? 'The mesh over your drawing' : 'Which bone each triangle follows';
+    img.src = bust(name); $('#meshprev').replaceChildren(img);
   }
-  $('#anback').addEventListener('click', () => go('skeleton'));
-  $('#animgo').addEventListener('click', async () => {
-    const b = $('#animgo'); b.disabled = true; $('#anstatus').textContent = 'Building the puppet and rendering. This takes up to a minute…';
+  $('#vwire').addEventListener('click', () => showView('mesh_overlay.png'));
+  $('#vbind').addEventListener('click', () => showView('mesh_binding.png'));
+  $('#meback').addEventListener('click', () => go('skeleton'));
+  $('#mego').addEventListener('click', async () => {
+    const b = $('#mego'); b.disabled = true; $('#mestatus').textContent = 'Building the mesh and binding it to the bones. This takes a few seconds…';
     try {
-      await call(`/sessions/${S.sid}/animate`, json('POST', { motion: $('#motion').value }));
+      await call(`/sessions/${S.sid}/mesh`, json('POST', {}));
       for (;;) {
-        await new Promise((r) => setTimeout(r, 1500));
-        const a = await call(`/sessions/${S.sid}/animation`);
-        if (a.status === 'done') {
-          const img = new Image(); img.alt = 'Your animated character'; img.src = bust('animation.gif');
-          $('#animprev').replaceChildren(img); $('#anstatus').textContent = 'Done!'; break;
+        await new Promise((r) => setTimeout(r, 1000));
+        const m = await call(`/sessions/${S.sid}/mesh`);
+        if (m.status === 'done') {
+          const u = m.summary;
+          $('#meshinfo').textContent = `${u.triangles} triangles on ${u.vertices} points. ` +
+            (u.bones_without_triangles.length ? `No triangles for: ${u.bones_without_triangles.join(', ')}. ` : '') +
+            (u.unbound_triangles ? `${u.unbound_triangles} triangle(s) no bone reaches.` : '');
+          $('#vwire').disabled = $('#vbind').disabled = false;
+          showView(view); $('#mestatus').textContent = 'Done!'; break;
         }
-        if (a.status === 'error') throw new Error(a.error ? a.error.message : 'Rendering failed.');
+        if (m.status === 'error') throw new Error(m.error ? m.error.message : 'Building the mesh failed.');
       }
-    } catch (err) { $('#anstatus').textContent = err.message; }
+    } catch (err) { $('#mestatus').textContent = err.message; }
     b.disabled = false;
   });
   $('#startover').addEventListener('click', async () => {
     if (S.sid) await call(`/sessions/${S.sid}`, { method: 'DELETE' }).catch(() => {});
     S.sid = null; blob = null; $('#upPreview').hidden = true; file.value = '';
-    $('#animprev').innerHTML = '<span class="hint">Pick a move and press Animate.</span>';
+    $('#meshprev').innerHTML = '<span class="hint">Press “Build mesh” to wrap Meta\'s mesh around the drawing.</span>';
+    $('#meshinfo').textContent = ''; $('#vwire').disabled = $('#vbind').disabled = true;
     refresh(); go('choose');
   });
 

@@ -93,6 +93,17 @@ def put_skeleton(
     return svc.update_skeleton(sid, body.moves, body.confirm_all)
 
 
+@router.post("/sessions/{sid}/mesh", status_code=202)
+def mesh(sid: str, svc: PipelineService = Depends(get_service)):  # noqa: B008
+    """Meta's mesh bound to the skeleton, drawn over the body. No animation."""
+    return svc.start_mesh(sid)
+
+
+@router.get("/sessions/{sid}/mesh")
+def mesh_state(sid: str, svc: PipelineService = Depends(get_service)):  # noqa: B008
+    return svc.mesh_state(sid)
+
+
 @router.post("/sessions/{sid}/animate", status_code=202)
 def animate(
     sid: str,
@@ -110,7 +121,9 @@ def animation(sid: str, svc: PipelineService = Depends(get_service)):  # noqa: B
 @router.get("/sessions/{sid}/files/{name}")
 def get_file(sid: str, name: str, svc: PipelineService = Depends(get_service)):  # noqa: B008
     p = svc.file_path(sid, name)
-    media = "image/gif" if name.endswith(".gif") else "image/png"
+    media = {"gif": "image/gif", "json": "application/json"}.get(
+        name.rsplit(".", 1)[-1], "image/png"
+    )
     return FileResponse(p, media_type=media, headers={"Cache-Control": "no-store"})
 
 

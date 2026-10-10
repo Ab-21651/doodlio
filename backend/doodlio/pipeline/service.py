@@ -22,6 +22,7 @@ from .errors import (
     SkeletonError,
 )
 from .ingest import ingest
+from .mesh import Mesh, MeshRunner, draw_binding, draw_wireframe
 from .pose import PoseEstimator
 from .render import RenderRunner
 from .settings import Settings
@@ -36,7 +37,12 @@ from .validation import (
     confirm,
 )
 
-FILES = {"working.png", "framed.png", "mask.png", "overlay.png", "texture.png", "animation.gif"}
+FILES = {
+    "working.png", "framed.png", "mask.png", "overlay.png", "texture.png", "animation.gif",
+    "mesh_overlay.png", "mesh_binding.png", "mesh.json",
+}  # fmt: skip
+# results that depend on the framing or the joints; deleted when either changes
+MESH_RESULTS = ("mesh_state.json", "mesh.json", "mesh_overlay.png", "mesh_binding.png")
 
 
 def _png(img: Image.Image) -> bytes:
@@ -52,13 +58,15 @@ class PipelineService:
         pose: PoseEstimator,
         validator: LimbValidator | None = None,
         runner: RenderRunner | None = None,
+        mesher: MeshRunner | None = None,
     ):
         self.settings = settings
         self.store = SessionStore(settings)
         self.pose = pose
         self.validator = validator or PassthroughValidator()
         self.runner = runner or RenderRunner(settings)
-        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="render")
+        self.mesher = mesher or MeshRunner(self.runner)
+        self._pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="job")
 
     # ---- stage 1: ingest -------------------------------------------------------------------
     def create_session(self, data: bytes) -> dict:
@@ -99,6 +107,7 @@ class PipelineService:
             "overlay.png",
             "animation.json",
             "animation.gif",
+            *MESH_RESULTS,
         ):
             (d / stale).unlink(
                 missing_ok=True
@@ -175,7 +184,7 @@ class PipelineService:
         write_json(d / "skeleton.json", sk.to_dict())
         rgb = np.asarray(Image.open(d / "framed.png").convert("RGB"))
         self._write_overlay(d, rgb, sk)
-        for stale in ("animation.json", "animation.gif"):
+        for stale in ("animation.json", "animation.gif", *MESH_RESULTS):
             (d / stale).unlink(missing_ok=True)
         return self.skeleton_state(sid)
 
@@ -238,6 +247,49 @@ class PipelineService:
         f = d / "animation.json"
         return json.loads(f.read_text()) if f.exists() else {"status": "none"}
 
+    # ---- stage 5: Meta's mesh over the body (no animation) ----------------------------------
+    def start_mesh(self, sid: str) -> dict:
+        d = self.store.path(sid)
+        st = self.mesher.status()
+        if not st["available"]:
+            raise PipelineError(
+                "Meta's mesh builder is not set up: " + "; ".join(st["problems"]),
+                code="mesher_unavailable",
+                status=503,
+            )
+        info = self.build_bundle(sid)  # raises if joints are unresolved / mask unusable
+        for f in MESH_RESULTS:
+            (d / f).unlink(missing_ok=True)
+        write_json(d / "mesh_state.json", {"status": "running", "started": time.time()})
+        self._pool.submit(self._mesh, d, info)
+        return self.mesh_state(sid)
+
+    def _mesh(self, d: Path, info: bundle_mod.BundleInfo) -> None:
+        t0 = time.time()
+        try:
+            mesh = self.mesher.build(info.directory, d / "mesh.json")
+            self._write_mesh_images(d, info.directory, mesh)
+            write_json(
+                d / "mesh_state.json",
+                {"status": "done", "seconds": round(time.time() - t0, 1),
+                 "crop": list(info.crop), "summary": mesh.summary()},
+            )  # fmt: skip
+        except PipelineError as exc:
+            write_json(d / "mesh_state.json", {"status": "error", "error": exc.to_detail()})
+        except Exception as exc:  # never leave the job "running" forever
+            err = {"code": "mesh_crash", "message": str(exc)[:300]}
+            write_json(d / "mesh_state.json", {"status": "error", "error": err})
+
+    @staticmethod
+    def _write_mesh_images(d: Path, bundle_dir: Path, mesh: Mesh) -> None:
+        tex = np.asarray(Image.open(bundle_dir / "texture.png").convert("RGB"))
+        Image.fromarray(draw_wireframe(tex, mesh)).save(d / "mesh_overlay.png")
+        Image.fromarray(draw_binding(tex, mesh)).save(d / "mesh_binding.png")
+
+    def mesh_state(self, sid: str) -> dict:
+        f = self.store.path(sid) / "mesh_state.json"
+        return json.loads(f.read_text()) if f.exists() else {"status": "none"}
+
     # ---- files / lifecycle -------------------------------------------------------------------
     def file_path(self, sid: str, name: str) -> Path:
         if name not in FILES:
@@ -251,4 +303,5 @@ class PipelineService:
         self.store.delete(sid)
 
     def health(self) -> dict:
-        return {"pose": self.pose.health(), "renderer": self.runner.status()}
+        return {"pose": self.pose.health(), "renderer": self.runner.status(),
+                "mesher": self.mesher.status()}  # fmt: skip

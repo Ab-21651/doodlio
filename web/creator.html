@@ -15,7 +15,7 @@
 </div></nav>
 
 <main class="creator"><div class="wrap">
-  <div class="crumbs" aria-label="Steps" id="crumbs"><span data-step="choose" class="on">1 · Choose</span><span data-step="frame">2 · Frame it</span><span data-step="skeleton">3 · Meet its skeleton</span><span data-step="animate">4 · Make it move</span></div>
+  <div class="crumbs" aria-label="Steps" id="crumbs"><span data-step="choose" class="on">1 · Choose</span><span data-step="frame">2 · Frame it</span><span data-step="skeleton">3 · Meet its skeleton</span><span data-step="mesh">4 · Mesh over body</span></div>
 
   <div class="panel" id="choose">
     <h1 style="font-size:2.2rem">Choose your character</h1>
@@ -110,18 +110,21 @@
     </div>
   </div>
 
-  <div class="panel" id="animate" hidden>
-    <h1 style="font-size:2.2rem">Make it move</h1>
+  <div class="panel" id="mesh" hidden>
+    <h1 style="font-size:2.2rem">Mesh over the body</h1>
     <div class="framewrap">
-      <div class="preview" id="animprev"><span class="hint">Pick a move and press Animate.</span></div>
+      <div class="preview" id="meshprev"><span class="hint">Press “Build mesh” to wrap Meta's mesh around the drawing.</span></div>
       <div class="fctl">
-        <label for="motion"><b>Move</b></label>
-        <select id="motion" aria-label="Animation"></select>
-        <div class="actions">
-          <button class="btn ghost" id="anback">Back to skeleton</button>
-          <button class="btn teal" id="animgo">Animate</button>
+        <div class="tabs" role="group" aria-label="View">
+          <button class="tab" id="vwire" aria-selected="true" disabled>Mesh</button>
+          <button class="tab" id="vbind" aria-selected="false" disabled>Bone binding</button>
         </div>
-        <p class="hint" id="anstatus" role="status" aria-live="polite"></p>
+        <p class="hint" id="meshinfo"></p>
+        <div class="actions">
+          <button class="btn ghost" id="meback">Back to skeleton</button>
+          <button class="btn teal" id="mego">Build mesh</button>
+        </div>
+        <p class="hint" id="mestatus" role="status" aria-live="polite"></p>
         <div class="actions"><button class="btn ghost" id="startover">Start over (deletes this session)</button></div>
       </div>
     </div>
