@@ -8,7 +8,7 @@ from PIL import Image
 from doodlio.pipeline.pose import MultipleSkeletons, PoseServiceUnavailable
 from doodlio.pipeline.render import RenderRunner
 from doodlio.pipeline.skeleton import JointStatus
-from tests.conftest import drawing_png, standing_keypoints, tight_transform
+from tests.conftest import StubMesher, drawing_png, standing_keypoints, tight_transform
 
 
 def upload(client, data=None, name="d.png", ctype="image/png"):
@@ -209,6 +209,65 @@ def test_animation_job_lifecycle_with_stub_runner(client, service):
     service._pool.shutdown(wait=True)
     assert client.get(f"/api/v2/sessions/{sid}/animation").json()["status"] == "done"
     assert client.get(f"/api/v2/sessions/{sid}/files/animation.gif").status_code == 200
+
+
+def test_mesh_without_mesher_is_503(client, service):
+    service.mesher = type("M", (), {"status": lambda self: {"available": False, "problems": ["x"],
+                                                           "motions": []}})()  # fmt: skip
+    sid, _ = full_flow(client)
+    r = client.post(f"/api/v2/sessions/{sid}/mesh")
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "mesher_unavailable"
+
+
+def test_mesh_job_lifecycle_with_stub_mesher(client, service):
+    """Job plumbing + drawing with a stub mesher (stub only: not Meta's mesh)."""
+    service.mesher = StubMesher()
+    sid, _ = full_flow(client)
+    client.put(f"/api/v2/sessions/{sid}/skeleton", json={"confirm_all": True})
+    assert client.get(f"/api/v2/sessions/{sid}/mesh").json() == {"status": "none"}
+    assert client.post(f"/api/v2/sessions/{sid}/mesh").status_code == 202
+    service._pool.shutdown(wait=True)
+    st = client.get(f"/api/v2/sessions/{sid}/mesh").json()
+    assert st["status"] == "done" and st["summary"]["triangles"] > 0, st
+    assert len(st["summary"]["triangles_per_bone"]) == 15
+    for name in ("mesh_overlay.png", "mesh_binding.png", "mesh.json"):
+        assert client.get(f"/api/v2/sessions/{sid}/files/{name}").status_code == 200
+    # the bundle texture and the overlay must be the same size (one coordinate space)
+    from PIL import Image
+
+    d = service.store.path(sid)
+    assert Image.open(d / "mesh_overlay.png").size == Image.open(d / "bundle" / "texture.png").size
+
+
+def test_mesh_errors_are_reported_not_hung(client, service):
+    service.mesher = StubMesher(fail="boom")
+    sid, _ = full_flow(client)
+    client.put(f"/api/v2/sessions/{sid}/skeleton", json={"confirm_all": True})
+    client.post(f"/api/v2/sessions/{sid}/mesh")
+    service._pool.shutdown(wait=True)
+    st = client.get(f"/api/v2/sessions/{sid}/mesh").json()
+    assert st["status"] == "error" and st["error"]["code"] == "mesh_stub_failure"
+
+
+def test_mesh_blocked_by_absent_joint_and_reset_by_edits(client, service):
+    from doodlio.pipeline.store import read_json, write_json
+
+    service.mesher = StubMesher()
+    sid, _ = full_flow(client)
+    p = service.store.path(sid) / "skeleton.json"
+    sk = read_json(p)
+    next(j for j in sk["joints"] if j["name"] == "left_hand")["status"] = "absent"
+    write_json(p, sk)
+    r = client.post(f"/api/v2/sessions/{sid}/mesh")
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "unresolved_joints"
+    client.put(f"/api/v2/sessions/{sid}/skeleton", json={"confirm_all": True})
+    client.post(f"/api/v2/sessions/{sid}/mesh")
+    service._pool.shutdown(wait=True)
+    assert client.get(f"/api/v2/sessions/{sid}/mesh").json()["status"] == "done"
+    # moving a joint makes the mesh stale: it must be gone, not silently reused
+    client.put(f"/api/v2/sessions/{sid}/skeleton", json={"moves": {"left_hand": [100, 100]}})
+    assert client.get(f"/api/v2/sessions/{sid}/mesh").json() == {"status": "none"}
+    assert client.get(f"/api/v2/sessions/{sid}/files/mesh_overlay.png").status_code == 404
 
 
 def test_file_whitelist_and_traversal(client):

@@ -2,7 +2,7 @@
 
 Branch: `claude/quirky-johnson-bbfwwl` (nothing pushed to `main`/`develop`).
 Meta repo (read-only reference clone): `/home/user/facebookresearch/AnimatedDrawings` @ `b859684`.
-Last updated: Phases 1-9 implemented; **Phase 3 (real pose inference) is BLOCKED** - see Blockers.
+Last updated: scope is now **everything up to the mesh bound over the body** (no animation, per the latest request). Pose model ran for real on CPU TorchServe (Victus 15).
 
 ## Phase 1: inspection findings (verified by reading the code, not assumed)
 
@@ -54,9 +54,9 @@ Last updated: Phases 1-9 implemented; **Phase 3 (real pose inference) is BLOCKED
 |---|---|---|
 | 1 Inspect + backup | done | Findings above. Old code kept in place (git history is the backup). |
 | 2 Input + manual framing | done | `pipeline/ingest.py`, `framing.py`; UI step 1-2. Validation: empty, unreadable, unsupported type (415), oversize (413), blank (422). Original bytes preserved on disk. No bbox detector. |
-| 3 Meta pose estimator | **client done, model NOT run** | `pipeline/pose.py` is an HTTP client for Meta's TorchServe model. Docker/TorchServe files written but **never executed**. The `.mar` (374,824,711 bytes) is **not downloaded**. |
+| 3 Meta pose estimator | **done, run for real** | `pipeline/pose.py` client + CPU TorchServe image (3.68 GB) on the Victus 15. Real inference on Meta's sample drawings: median joint error < 2% of the image diagonal, max < 5% (`test_torchserve_live.py`); garlic joints checked by eye. The score column (3rd value per keypoint) is confirmed. |
 | 4 Framing -> pose -> skeleton -> correction | done against a test double | Skeleton mapping (17 COCO -> Meta's 16 joints), overlay, joint drag -> `user_confirmed`, annotation bundle. |
-| 5 Meta mesh / skinning / retarget / render | done and run | Meta's own code, subprocess worker in `/home/user/ad-venv` (py3.10). Real render of a Doodlio-built bundle: 339 frames, ~40-55 s. **Joints in that render were hand-placed, not from Meta's model.** |
+| 5 Meta mesh + bone binding | **done and run** | `pipeline/mesh.py` + `mesh_worker.py`: Meta's `AnimatedDrawing` builds the mesh (outline + 40x40 interior grid, Delaunay) and binds each triangle to its nearest bone; Doodlio draws `mesh_overlay.png` / `mesh_binding.png` and `mesh.json`. Real run on garlic with pose-model joints: 3246 triangles, all 15 bones bound, 2 unbound; overlay checked by eye, and a test rasterises the mesh and requires IoU > 0.9 with the mask (a flipped mapping fails it). Takes ~23 s on the cloud CPU. **Animation (ARAP/retarget/render) was descoped**; its code stays (one real render of a Doodlio bundle ran earlier, with hand-placed joints). |
 | 6 Isolate old code | done | `rigger.py` removed. `segment.py` / `limbcheck.py` kept as evaluation baseline; `/api/analyze` deprecated, still works. |
 | 7 Validator hook | done | `pipeline/validation.py`: `Validator` protocol, `PassthroughValidator` default (reports `validated: false`). No validation algorithm implemented. `absent` joints block binding (409), `user_confirmed` is never overridden. |
 | 8 Tests | done | See results. |
@@ -72,30 +72,24 @@ Env: `DOODLIO_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome DOODLI
 * **Failed:** none.
 
 ### Not verified (be honest)
-* Meta's pose model has never processed a drawing here. The score column of its `keypoints` output is assumed, not observed.
-* `docker/torchserve/*` and `scripts/fetch_pose_model.sh` have never been executed.
-* No real drawing has gone upload -> Meta pose -> animation. **No end-to-end claim is made.**
+* Real children's drawings: only Meta's own samples (`garlic.png` and the live-test images) went through the pose model. Doodlio's framing + pose + mesh flow was run on garlic only.
+* The pose server and the mesh builder ran on different machines (pose on the Victus, mesh in the cloud sandbox): the sandbox cannot reach the laptop's localhost. A single-machine run of pose + mesh through one API call has not been done.
+* The full pytest suite has not been run on the Victus (Python 3.14, no Meta env there).
+* Docker image: loads and answers inference; nothing about long-running behaviour, concurrency or GPU.
+* CI (`ci.yml`) shows `startup_failure` with 0 jobs on GitHub; root cause not found from here (open the run page for the reason).
 
-## Phase 3 attempt on the Victus 15 (2026-10-10, in progress)
-Pre-flight (read-only) found, and what was done about it:
-* GPU unusable (driver/library mismatch, no NVIDIA container toolkit) -> **CPU build** (`+cpu` wheels, `TORCH_VARIANT` build arg). A reboot was NOT done.
-* Docker daemon runs with `iptables: false` -> `docker/torchserve/compose.hostnet.yaml` + `config.hostnet.properties` (host network, loopback-bound); build with `docker build --network=host`. (`docker compose build` needs `--allow=network.host` via bake, so use plain `docker build`.)
-* Base image is Debian 11; its security mirror returns 404 -> Dockerfile now uses `archive.debian.org`. First build failed on this; fixed.
-* Docker data stays on `/` (about 20 GB free); not moved. Clone + model live on `/run/media/talha/Games/doodlio-work/doodlio`.
-* Model downloaded there; size matches 374,824,711 bytes (no checksum published, so size is the only check).
-* Build step 4 (torch/mmcv install) was reached; build result not yet known.
+## Phase 3 on the Victus 15 (2026-10-10): what happened
+* GPU unusable (driver/library mismatch, no NVIDIA container toolkit; fixing it needs a reboot, not done) -> **CPU build** (`+cpu` wheels, `TORCH_VARIANT` build arg).
+* Docker runs with `iptables: false` -> host networking: `docker build --network=host`, `docker/torchserve/compose.hostnet.yaml`, `config.hostnet.properties` (loopback only, 1 worker). `docker compose build` needs `--allow=network.host`; plain `docker build` was used.
+* Base image is Debian 11, whose mirrors 404 -> Dockerfile uses `archive.debian.org`.
+* **mmcv-full must be exactly 1.7.0.** mmpose 0.29.0 asserts `mmcv<=1.7.0`; with the 1.7.2 CPU wheel the workers died on that assertion. There is no CPU wheel for 1.7.0 on torch 2.0.0, so the image compiles it (`MAX_JOBS=3`, slow). An earlier comment in the Dockerfile claiming otherwise was wrong and was replaced.
+* Docker data stayed on `/` (about 20 GB free); not moved (judged not safe on a btrfs setup with a nearly full root). Clone and model live on `/run/media/talha/Games/doodlio-work`.
+* Model: 374,824,711 bytes, size verified (no checksum is published).
+* The `doodlio-pose` container was left running for testing; stop it with `sudo docker stop doodlio-pose` when done.
+* A bug found only by running every motion: `jumping_jacks` and `jesse_dance` need different retarget configs (`render.retarget_for`); now covered by a test.
 
-## Blockers
-1. No Docker daemon in the cloud sandbox; starting `dockerd` was denied and not worked around.
-2. Model archive not downloaded (375 MB) - needs your approval.
-3. TorchServe image is multi-GB (torch 2.0, mmcv-full build) - needs your approval and a machine with Docker.
-
-## Remaining
-* Pick the machine that runs TorchServe (Victus 15 has Docker) and approve the downloads.
-* Run `scripts/pose_check.py` and `test_torchserve_live.py`; fix whatever the real model output breaks (score column, thresholds).
-* Process a real drawing end to end and look at the result.
-* Plug in your limb validator (`pipeline/validation.py`).
-* Delete stale screenshots `docs/screenshots/creator-{accepted,rejected,drawn}.png` (old UI).
+## Scope change: animation descoped
+Request: "i dont need any action performed by character just want everything till mesh over body". The UI's step 4 is now "Mesh over body". `POST /animate` and the render code are kept, untested by the UI.
 
 ## Resume commands
 ```bash

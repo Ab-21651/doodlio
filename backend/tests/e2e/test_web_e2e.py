@@ -15,7 +15,7 @@ from doodlio.api_v2 import get_service
 from doodlio.pipeline.service import PipelineService
 from doodlio.pipeline.settings import Settings
 from doodlio.synth import Spec, render
-from tests.conftest import FakePoseEstimator
+from tests.conftest import FakePoseEstimator, StubMesher
 
 pytestmark = pytest.mark.e2e
 playwright = pytest.importorskip("playwright.sync_api")
@@ -45,6 +45,7 @@ def base_url(tmp_path_factory):
         Settings(data_dir=tmp_path_factory.mktemp("sessions")), FakePoseEstimator()
     )
     svc.runner = StubRenderer()
+    svc.mesher = StubMesher()
     app.dependency_overrides[get_service] = lambda: svc
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -151,7 +152,7 @@ def test_frame_step_move_resize_reset_and_warning(page, base_url, tmp_path):
     page.screenshot(path=str(SHOTS / "creator-frame.png"), full_page=True)
 
 
-def test_full_flow_upload_frame_skeleton_correct_animate(page, base_url, tmp_path):
+def test_full_flow_upload_frame_skeleton_correct_mesh(page, base_url, tmp_path):
     page.goto(base_url + "/creator.html")
     to_frame(page, png(Spec("dress", 2, 2, seed=5), tmp_path, "ok.png"))
     zoom_in_to_character(page)
@@ -168,14 +169,17 @@ def test_full_flow_upload_frame_skeleton_correct_animate(page, base_url, tmp_pat
     page.mouse.up()
     page.wait_for_selector('.jt.user_confirmed[data-joint="left_hand"]')  # a drag is a confirmation
     page.click("#skok")
-    page.wait_for_selector("#animate:not([hidden])")
-    assert page.locator("#motion option").count() == 2
-    page.click("#animgo")
+    page.wait_for_selector("#mesh:not([hidden])")
+    assert page.is_disabled("#vwire")  # nothing to show before the mesh is built
+    page.click("#mego")
     try:
-        page.wait_for_selector("#animprev img", timeout=15000)
+        page.wait_for_selector("#meshprev img", timeout=15000)
     except Exception:
-        pytest.fail(f"no animation shown; status text: {page.inner_text('#anstatus')!r}")
-    assert "Done" in page.inner_text("#anstatus")
+        pytest.fail(f"no mesh shown; status text: {page.inner_text('#mestatus')!r}")
+    assert "Done" in page.inner_text("#mestatus") and "triangles" in page.inner_text("#meshinfo")
+    page.click("#vbind")
+    page.wait_for_function("document.querySelector('#meshprev img').src.includes('mesh_binding')")
+    page.screenshot(path=str(SHOTS / "creator-mesh.png"), full_page=True)
     page.click("#startover")
     page.wait_for_selector("#choose:not([hidden])")
     assert page.is_disabled("#check")  # the old drawing is gone

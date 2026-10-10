@@ -56,3 +56,33 @@ def test_meta_renders_a_doodlio_bundle_to_an_animated_gif(service):
         )
     finally:
         app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(
+    "motion", ["dab", "jesse_dance", "jumping", "jumping_jacks", "wave_hello", "zombie"]
+)
+def test_every_motion_uses_a_retarget_config_that_matches_its_bvh_skeleton(motion):
+    """Cheap guard for the bug that made jumping_jacks fail: a motion's BVH must contain every
+    joint its retarget config names (else Meta raises "'RightArm' is not in list")."""
+    import re
+    from pathlib import Path
+
+    import yaml
+
+    from doodlio.pipeline.render import retarget_for
+
+    class Loader(yaml.SafeLoader):  # Meta's configs contain python tuples; stay safe otherwise
+        pass
+
+    Loader.add_constructor(
+        "tag:yaml.org,2002:python/tuple", lambda ld, node: tuple(ld.construct_sequence(node))
+    )
+    root = Path(AD_ROOT)
+    mcfg = yaml.load((root / "examples/config/motion" / f"{motion}.yaml").read_text(), Loader)  # noqa: S506
+    rcfg = yaml.load(  # noqa: S506
+        (root / "examples/config/retarget" / f"{retarget_for(motion)}.yaml").read_text(), Loader
+    )
+    bvh = (root / mcfg["filepath"]).read_text(errors="ignore").split("MOTION")[0]
+    have = set(re.findall(r"(?:ROOT|JOINT)\s+(\S+)", bvh))
+    need = {j for g in rcfg["bvh_projection_bodypart_groups"] for j in g["bvh_joint_names"]}
+    assert need <= have, f"{motion}: retarget needs joints missing from the BVH: {need - have}"

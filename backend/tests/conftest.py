@@ -57,6 +57,50 @@ class FakePoseEstimator:
         return {"estimator": self.name, "reachable": True, "model_loaded": True, "detail": "fake"}
 
 
+class StubMesher:
+    """TEST DOUBLE for Meta's mesh builder: a regular grid over the bundle, every triangle bound to
+    the nearest bone by joint position. Proves the job plumbing and drawing, NOT Meta's mesh. The
+    real one is covered by ``test_mesh_meta.py`` (marker meta_render)."""
+
+    def __init__(self, fail: str | None = None):
+        self.fail, self.calls = fail, 0
+
+    def status(self):
+        return {"available": True, "problems": [], "motions": ["dab"]}
+
+    def build(self, bundle_dir, out_json):
+        import yaml
+
+        from doodlio.pipeline.mesh import Mesh, MeshFailed
+
+        self.calls += 1
+        if self.fail:
+            raise MeshFailed(self.fail, code="mesh_stub_failure")
+        cfg = yaml.safe_load((bundle_dir / "char_cfg.yaml").read_text())
+        w, h = cfg["width"], cfg["height"]
+        n = 8
+        gx, gy = np.meshgrid(np.linspace(0, w - 1, n), np.linspace(0, h - 1, n))
+        v = np.stack([gx.ravel(), gy.ravel()], 1)
+        tris = []
+        for r in range(n - 1):
+            for c in range(n - 1):
+                a = r * n + c
+                tris += [[a, a + 1, a + n], [a + 1, a + n + 1, a + n]]
+        joints = [
+            {"name": j["name"], "parent": j["parent"], "x": j["loc"][0], "y": j["loc"][1]}
+            for j in cfg["skeleton"]
+        ]
+        bones = [j for j in joints if j["parent"]]
+        bone = []
+        for t in tris:
+            c = v[t].mean(0)
+            bone.append(
+                min(bones, key=lambda j: (j["x"] - c[0]) ** 2 + (j["y"] - c[1]) ** 2)["name"]
+            )
+        out_json.write_text("{}")
+        return Mesh((w, h), v, np.array(tris), bone, [], joints, 1)
+
+
 def drawing_png(spec: Spec | None = None, size: int = 700) -> bytes:
     """A synthetic child-style drawing as PNG bytes (the same generator the old tests use)."""
     arr = render(spec or Spec("dress", 2, 2, seed=5), size)

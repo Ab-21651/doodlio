@@ -1,20 +1,21 @@
 # Doodlio
 
 Kid-friendly web app (FAST NUCES FYP 2026). A child uploads or draws a character, places it in a frame,
-checks the skeleton, and watches it move. The heavy lifting is **Meta's AnimatedDrawings**: its pretrained
-pose estimator finds the joints, its mesh / ARAP / retargeting / renderer animates the drawing. Doodlio adds
-the child-facing flow, the framing step, joint correction and a hook for a future limb-validation module.
+checks the skeleton, and sees Meta's mesh wrapped over the body. The heavy lifting is **Meta's
+AnimatedDrawings**: its pretrained pose estimator finds the joints, its mesh generator and bone binding build the
+body mesh. Doodlio adds the child-facing flow, the framing step, joint correction and a hook for a future
+limb-validation module.
 
-> **Status (read this first).** Everything except the pose model is exercised end to end. Meta's pretrained
-> pose model has **not been run yet** on this code: it needs Docker or a local TorchServe install, which the
-> development sandbox did not have. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for exactly what
-> was and was not verified.
+> **Status (read this first).** The pipeline runs up to the **mesh bound over the body** (animation was
+> descoped on request; its code and `/animate` endpoint remain but the UI no longer offers it). Meta's pose model
+> has been run for real, on a CPU TorchServe container, on Meta's sample drawing. Real children's drawings have
+> not been tried. See [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for what was and was not verified.
 
 ## Architecture
 
 ```
  ┌────────── browser (web/creator.html + js/creator.js) ───────────┐
- │ 1 Choose  →  2 Frame  →  3 Skeleton (drag joints)  →  4 Animate │
+ │ 1 Choose → 2 Frame → 3 Skeleton (drag joints) → 4 Mesh over body │
  └──────────────┬───────────────────────────────────────────────────┘
                 │ /api/v2 (FastAPI, backend/doodlio/api_v2.py)
  ┌──────────────▼───────────────────────────────────────────────────┐
@@ -49,7 +50,8 @@ the child-facing flow, the framing step, joint correction and a hook for a futur
 | 17 COCO keypoints | `pipeline/pose.py` → TorchServe | **Meta's pretrained model** (we only write the client) |
 | 16-joint skeleton, statuses, `char_cfg.yaml` | `pipeline/skeleton.py` | Meta's joint mapping, Doodlio's data model |
 | Joint editor | `web/js/creator.js` | Inspired by Meta's `fixer_app` (vanilla JS so edits can set `user_confirmed`) |
-| Mesh, skinning (ARAP), retargeting, rendering | `pipeline/render.py` + `render_worker.py` | **Meta, unchanged**, run in a subprocess |
+| Mesh + bone binding (triangle -> nearest bone) | `pipeline/mesh.py` + `mesh_worker.py` | **Meta's `AnimatedDrawing`, unchanged**, run in a subprocess; Doodlio reads and draws the result |
+| (Descoped) ARAP, retargeting, rendering | `pipeline/render.py` + `render_worker.py` | Meta, unchanged. Endpoint kept, UI removed |
 | Limb validation hook | `pipeline/validation.py` | Doodlio (interface only, see below) |
 
 ### Why the frame matters
@@ -84,10 +86,12 @@ PYTHONPATH=backend uvicorn doodlio.api:app --reload      # http://127.0.0.1:8000
 Without the next two steps the UI works up to "Continue" on the frame step and then reports, in plain words,
 that the pose service is not running.
 
-### 2. Meta's pose model (TorchServe via Docker). **Not yet executed by the authors**
+### 2. Meta's pose model (TorchServe via Docker). Run for real on CPU (see the status file)
 ```
 scripts/fetch_pose_model.sh        # downloads models/drawn_humanoid_pose_estimator.mar (374,824,711 bytes, size-checked)
-docker compose -f docker/torchserve/compose.yaml up --build     # first build is long
+docker compose -f docker/torchserve/compose.yaml up --build     # first build is long (mmcv-full 1.7.0 is compiled on CPU)
+# if your Docker has iptables disabled (host networking needed):
+#   docker build --network=host -t doodlio-torchserve docker/torchserve   # then compose.hostnet.yaml
 curl http://127.0.0.1:8080/ping                                  # {"status": "Healthy"}
 curl http://127.0.0.1:8081/models                                # lists drawn_humanoid_pose_estimator
 ```
@@ -104,17 +108,17 @@ Check the real model on one image (prints joints, writes an overlay):
 PYTHONPATH=backend python scripts/pose_check.py my_drawing.png overlay.png
 ```
 
-### 3. Meta's renderer (mesh, retargeting, video)
+### 3. Meta's package (mesh builder; renderer if you re-enable animation)
 ```
 git clone https://github.com/facebookresearch/AnimatedDrawings.git
 python3.10 -m venv ad-venv && ad-venv/bin/pip install -e AnimatedDrawings
-sudo apt install libosmesa6            # Linux, headless rendering
+sudo apt install libosmesa6            # only needed for the (descoped) video render; the mesh stage needs no GL
 export DOODLIO_AD_ROOT=$PWD/AnimatedDrawings
 export DOODLIO_AD_PYTHON=$PWD/ad-venv/bin/python
 ```
 It must be a separate environment: Meta pins numpy 1.24, scipy 1.10, shapely 1.8 etc., which clash with the app's.
-The app calls it as a subprocess (`pipeline/render_worker.py`). Motions offered are Meta's own (`dab`, `jumping`,
-`wave_hello`, ...); retargeting uses Meta's `fair1_ppf`.
+The app calls it as a subprocess (`pipeline/mesh_worker.py`, `pipeline/render_worker.py`). Each motion is paired
+with the retarget config of its BVH family (`render.retarget_for`); the mesh stage only needs *a* valid pair.
 
 ## Configuration (environment variables, all optional)
 
@@ -131,8 +135,12 @@ The app calls it as a subprocess (`pipeline/render_worker.py`). Motions offered 
 
 ## API (`/api/v2`)
 `POST /sessions` (multipart `file`) → `PUT /sessions/{id}/frame` (`scale, tx, ty`) → `POST /sessions/{id}/process`
-→ `GET|PUT /sessions/{id}/skeleton` → `POST /sessions/{id}/animate` → `GET /sessions/{id}/animation` →
-`GET /sessions/{id}/files/{working|framed|mask|overlay}.png|animation.gif` → `DELETE /sessions/{id}`.
+→ `GET|PUT /sessions/{id}/skeleton` → `POST /sessions/{id}/mesh` (async, 202) → `GET /sessions/{id}/mesh`
+(`none|running|done|error`, with a summary: triangles per bone, bones without triangles, unbound triangles) →
+`GET /sessions/{id}/files/{working|framed|mask|overlay|texture|mesh_overlay|mesh_binding}.png|mesh.json` →
+`DELETE /sessions/{id}`. (`POST /sessions/{id}/animate` + `GET .../animation` still exist, unused by the UI.)
+`mesh.json` holds vertices in bundle-texture pixels (x right, y down), triangles, the bone each triangle follows
+and the joints, so your own code can reuse the mesh.
 `GET /health` reports pose service and renderer status. Errors are `{"detail": {"code", "message"}}` with
 503 for "service not running / model missing" and 422 for "no body / more than one figure / paper in frame".
 
@@ -163,8 +171,11 @@ Tests that use `FakePoseEstimator` / a stub renderer are labelled as test double
 Doodlio's plumbing, not Meta's model. Markers: `e2e`, `meta_render`, `needs_torchserve`.
 
 ## Limitations (honest list)
-* Meta's pose model has not yet been run through this code (see status file). Joint-format assumptions (e.g. that
-  the keypoint score is a third column) are handled both ways but unverified.
+* Meta's pose model has been run through this code only on Meta's own sample drawings. Real children's drawings
+  and non-humanoid drawings are untested.
+* Meta binds each triangle to the nearest bone *through the mask*, so a bone placed outside the drawn body gets no
+  triangles (reported as `bones_without_triangles`) and a triangle no bone reaches falls to Meta's last joint
+  (reported as `unbound_triangles`, shown grey).
 * Mask quality is Meta's classical segmentation: it needs reasonably dark lines on plain paper, one character per
   frame, and the paper edge outside the frame. Thin, light or open outlines can leave holes.
 * Meta's pose model was trained on drawn humanoids: non-humanoid drawings (animals, objects) are out of scope.
@@ -173,7 +184,8 @@ Doodlio's plumbing, not Meta's model. Markers: `e2e`, `meta_render`, `needs_torc
 * Sessions are stored on the server for up to an hour (the old "never stored" claim no longer holds); delete with
   "Start over" or `DELETE /sessions/{id}`.
 * Accuracy of the old limb counter: 223/225 on synthetic figures, **never measured on real children's drawings**.
-* The Docker/TorchServe files and `fetch_pose_model.sh` have not been executed.
+* Docker/TorchServe: built and run on one machine (CachyOS, CPU) only. mmcv-full must be exactly 1.7.0 (mmpose
+  0.29.0 rejects 1.7.1+, and there is no CPU wheel for 1.7.0 so the image compiles it).
 * Webcam control and chat are not built.
 
 ## Layout
