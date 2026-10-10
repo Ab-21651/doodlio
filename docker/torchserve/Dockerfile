@@ -1,4 +1,4 @@
-# UNTESTED in the Doodlio sandbox (no Docker daemon there). Derived from Meta's
+# Not yet built when this was written (no Docker daemon in the cloud sandbox). Derived from Meta's
 # AnimatedDrawings/torchserve/Dockerfile (MIT, Copyright (c) Meta Platforms, Inc.), with two
 # deliberate changes:
 #   * only the POSE ESTIMATOR is served (Doodlio's manual framing replaces Meta's detector);
@@ -16,9 +16,15 @@ RUN mkdir -p /usr/share/man/man1 && \
 
 RUN conda install python=3.8.13 -y
 
-RUN pip install openmim && \
-    pip install torch==2.0.0 && \
-    mim install mmcv-full==1.7.0 && \
+# CPU build (build arg TORCH_VARIANT=cpu, default). Same pinned versions, only the +cpu wheels:
+# about 3-4 GB instead of 6-9 GB, and it runs on any machine. A CUDA build needs a working
+# NVIDIA driver plus the NVIDIA container toolkit on the host.
+ARG TORCH_VARIANT=cpu
+RUN pip install torch==2.0.0+${TORCH_VARIANT} torchvision==0.15.1+${TORCH_VARIANT} \
+      --index-url https://download.pytorch.org/whl/${TORCH_VARIANT} && \
+    pip install openmim && \
+    pip install mmcv-full==1.7.0 \
+      -f https://download.openmmlab.com/mmcv/dist/${TORCH_VARIANT}/torch2.0.0/index.html && \
     pip install mmdet==2.27.0 && \
     pip install torchserve
 

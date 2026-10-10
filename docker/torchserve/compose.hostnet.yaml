@@ -1,0 +1,14 @@
+# For hosts where Docker bridge networking is unavailable (e.g. dockerd run with iptables=false):
+# build and run on the host network. TorchServe is bound to 127.0.0.1 only (config.hostnet.properties).
+#   docker compose -f docker/torchserve/compose.hostnet.yaml up --build
+services:
+  torchserve:
+    build:
+      context: .
+      network: host
+    image: doodlio/meta-pose-torchserve:local
+    network_mode: host
+    volumes:
+      - ../../models:/home/torchserve/model-store:ro
+      - ./config.hostnet.properties:/home/torchserve/config.properties:ro
+    restart: "no"
