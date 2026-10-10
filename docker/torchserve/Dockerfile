@@ -4,7 +4,7 @@
 #   * only the POSE ESTIMATOR is served (Doodlio's manual framing replaces Meta's detector);
 #   * the 375 MB model is NOT downloaded during the build. Run scripts/fetch_pose_model.sh
 #     yourself and the compose file mounts ./models into the container.
-# Meta's pins are kept exactly (python 3.8.13, torch 2.0.0, mmcv-full 1.7.0, mmdet 2.27.0,
+# Meta's pins are kept (python 3.8.13, torch 2.0.0, mmdet 2.27.0, mmcv-full 1.7.0 except see below,
 # mmpose 0.29.0): they are what the .mar archive was built against.
 FROM continuumio/miniconda3:24.1.2-0
 
@@ -27,11 +27,16 @@ RUN conda install python=3.8.13 -y
 # NVIDIA driver plus the NVIDIA container toolkit on the host.
 ARG TORCH_VARIANT=cpu
 RUN pip install torch==2.0.0+${TORCH_VARIANT} torchvision==0.15.1+${TORCH_VARIANT} \
-      --index-url https://download.pytorch.org/whl/${TORCH_VARIANT} && \
-    pip install openmim && \
-    pip install mmcv-full==1.7.0 \
-      -f https://download.openmmlab.com/mmcv/dist/${TORCH_VARIANT}/torch2.0.0/index.html && \
-    pip install mmdet==2.27.0 && \
+      --index-url https://download.pytorch.org/whl/${TORCH_VARIANT}
+# DEVIATION from Meta's pin (mmcv-full 1.7.0): openmmlab publishes prebuilt CPU wheels only up to
+# 1.7.2 for torch 2.0.0 (1.7.0 would be compiled from source: very slow, RAM hungry). mmdet 2.27.0 and
+# mmpose 0.29.0 both accept mmcv-full >=1.3.x,<1.8.0, and 1.7.1/1.7.2 are patch releases.
+# Exact pin: pass MMCV_VERSION=1.7.0 (needs a wheel for your variant, else it compiles from source).
+ARG MMCV_VERSION=1.7.2
+RUN pip install openmim && \
+    pip install mmcv-full==${MMCV_VERSION} \
+      -f https://download.openmmlab.com/mmcv/dist/${TORCH_VARIANT}/torch2.0.0/index.html
+RUN pip install mmdet==2.27.0 && \
     pip install torchserve
 
 # bugfix for xtcocoapi, an mmpose dependency (as in Meta's Dockerfile)
