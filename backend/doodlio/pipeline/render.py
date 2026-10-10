@@ -29,6 +29,14 @@ def retarget_for(motion: str) -> str:
     return RETARGET_FOR_MOTION.get(motion, DEFAULT_RETARGET)
 
 
+def worker_env() -> dict[str, str]:
+    """Minimal environment for the Meta subprocess. Windows also needs its system variables, or
+    Python there cannot start (SYSTEMROOT) or find a temp dir."""
+    keys = ("PATH", "HOME", "SYSTEMROOT", "SYSTEMDRIVE", "TEMP", "TMP", "USERPROFILE")
+    env = {k: os.environ[k] for k in keys if k in os.environ}
+    return {**env, "TQDM_DISABLE": "1", "PYTHONNOUSERSITE": "1"}
+
+
 class RendererUnavailable(PipelineError):
     code = "renderer_unavailable"
     status = 503
@@ -78,12 +86,7 @@ class RenderRunner:
             ),
             "out": str(out_gif.resolve()),
         }
-        env = {
-            "PATH": os.environ.get("PATH", ""),
-            "HOME": os.environ.get("HOME", ""),
-            "TQDM_DISABLE": "1",
-            "PYTHONNOUSERSITE": "1",
-        }
+        env = worker_env()
         try:
             p = subprocess.run(  # noqa: S603
                 [str(self.settings.ad_python), "-I", str(WORKER), json.dumps(args)],
