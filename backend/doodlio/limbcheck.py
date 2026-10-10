@@ -1,4 +1,8 @@
-"""Count the arms and legs of a hand-drawn character.
+"""EVALUATION BASELINE: count the arms and legs of a hand-drawn character.
+
+This no longer gates the product flow (the Meta AnimatedDrawings pipeline in ``pipeline/``
+replaces it). It is kept so a future ``LimbValidator`` (``pipeline/validation.py``) can be
+benchmarked against it with ``tests/test_limbcheck.py``. Still reachable as ``/api/analyze``.
 
 This is a classical-vision heuristic, not a trained model:
 

@@ -1,4 +1,9 @@
-"""Find the drawn character in a photo or canvas export and cut it out of its background."""
+"""Find the drawn character in a photo or canvas export and cut it out of its background.
+
+Baseline/helper. The pipeline's mask comes from ``pipeline/meta_segment.py`` (Meta's algorithm);
+this module still backs the limb-count baseline, ``darkness_map`` (blank-image check) and the
+framing hints.
+"""
 
 from __future__ import annotations
 
