@@ -18,7 +18,15 @@ from .errors import PipelineError
 from .settings import Settings
 
 WORKER = Path(__file__).with_name("render_worker.py")
-DEFAULT_RETARGET = "fair1_ppf"  # Meta's humanoid retarget (BVH fair1 -> drawn character)
+# Each motion's BVH comes from a different skeleton family, and Meta pairs it with the retarget
+# config for that family (a mismatch fails with "'RightArm' is not in list"). Default: the "fair1"
+# family used by dab, jumping, wave_hello and zombie.
+DEFAULT_RETARGET = "fair1_ppf"
+RETARGET_FOR_MOTION = {"jumping_jacks": "cmu1_pfp", "jesse_dance": "mixamo_fff"}
+
+
+def retarget_for(motion: str) -> str:
+    return RETARGET_FOR_MOTION.get(motion, DEFAULT_RETARGET)
 
 
 class RendererUnavailable(PipelineError):
@@ -66,7 +74,7 @@ class RenderRunner:
             "char_cfg": str(Path(bundle_dir, "char_cfg.yaml").resolve()),
             "motion_cfg": str(root / "examples" / "config" / "motion" / f"{motion}.yaml"),
             "retarget_cfg": str(
-                root / "examples" / "config" / "retarget" / f"{DEFAULT_RETARGET}.yaml"
+                root / "examples" / "config" / "retarget" / f"{retarget_for(motion)}.yaml"
             ),
             "out": str(out_gif.resolve()),
         }

@@ -2,8 +2,13 @@
 
 Skipped unless a TorchServe with ``drawn_humanoid_pose_estimator`` answers at
 DOODLIO_TORCHSERVE_URL (default http://127.0.0.1:8080) AND DOODLIO_AD_ROOT points at a Meta
-checkout (its sample characters are the oracle). NOT RUN in the cloud sandbox: no Docker daemon
-there. The tolerances below are first guesses and have never been checked against a live model.
+checkout (its sample characters are the oracle). Needs Docker; run on a machine that has it.
+
+First real run (2026-10-10, CPU TorchServe on the Victus 15), error as a fraction of the image
+diagonal: char1 median 0.004 / max 0.014, char2 0.008 / 0.012, char3 0.007 / 0.012. The limits
+below are set with headroom above that. Caveat: Meta's annotations probably came from this same
+model, so this checks Doodlio's client + coordinate mapping against Meta's output, not accuracy
+on arbitrary drawings.
 """
 
 import io
@@ -60,8 +65,8 @@ def test_model_matches_metas_own_annotations(char):
         scale_ref = work.size[0] / cfg["width"]
         rx, ry = ref[j.name][0] * scale_ref, ref[j.name][1] * scale_ref
         errs.append(np.hypot(x_work - rx, y_work - ry) / diag)
-    assert np.median(errs) < 0.05, errs
-    assert max(errs) < 0.25, errs
+    assert np.median(errs) < 0.02, errs
+    assert max(errs) < 0.05, errs
 
 
 def _unpack(r):
