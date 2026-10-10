@@ -8,7 +8,6 @@ draws pictures. It stops at the bound mesh: nothing is posed or animated.
 from __future__ import annotations
 
 import json
-import os
 import subprocess
 from collections import Counter
 from dataclasses import dataclass
@@ -18,7 +17,7 @@ import cv2
 import numpy as np
 
 from .errors import PipelineError
-from .render import RenderRunner, retarget_for
+from .render import RenderRunner, retarget_for, worker_env
 
 WORKER = Path(__file__).with_name("mesh_worker.py")
 # The constructor needs *a* motion + retarget config; they do not affect the mesh or the binding.
@@ -137,12 +136,7 @@ class MeshRunner:
             ),
             "out": str(out_json.resolve()),
         }
-        env = {
-            "PATH": os.environ.get("PATH", ""),
-            "HOME": os.environ.get("HOME", ""),
-            "TQDM_DISABLE": "1",
-            "PYTHONNOUSERSITE": "1",
-        }
+        env = worker_env()
         out_json.unlink(missing_ok=True)
         try:
             p = subprocess.run(  # noqa: S603
