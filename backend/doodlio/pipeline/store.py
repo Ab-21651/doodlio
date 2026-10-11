@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import threading
 import time
 from pathlib import Path
 
@@ -60,9 +61,21 @@ class SessionStore:
 
 
 def write_json(path: Path, obj: object) -> None:
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    """Write atomically (temp file + rename), so a reader never sees half a file.
+
+    On Windows the rename fails with PermissionError while another thread has the target open
+    (for example a status poll reading it). That is brief, so retry for about 2 s; without this a
+    background job that hit the clash died silently and its status stayed "running" forever.
+    """
+    tmp = path.with_suffix(f"{path.suffix}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(obj, indent=2))
-    os.replace(tmp, path)
+    for _ in range(40):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:
+            time.sleep(0.05)
+    os.replace(tmp, path)  # still locked: let the error surface
 
 
 def read_json(path: Path) -> dict:
