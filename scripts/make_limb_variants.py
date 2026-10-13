@@ -39,7 +39,7 @@ NOSE, LSHO, RSHO, LELB, RELB, LWRI, RWRI, LHIP, RHIP, LKNE, RKNE, LANK, RANK = (
     0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
 )
 MIN_SCORE = 0.5  # every limb end must be this sure on the source, or the source is skipped
-MIN_LIMB_SHARE = 0.03  # a limb smaller than this share of the figure is too small to edit
+MIN_LIMB_SHARE = 0.01  # a limb smaller than this share of the figure is too small to edit
 
 MISSING = {
     "no_larm": ["l_arm"], "no_rarm": ["r_arm"], "no_arms": ["l_arm", "r_arm"],
@@ -55,10 +55,14 @@ ROOT = {"l_arm": LSHO, "r_arm": RSHO, "l_leg": LHIP, "r_leg": RHIP}
 
 def to_frame(path: Path) -> np.ndarray:
     """Crop to the ink, pad to a square in the paper colour, resize to FRAME x FRAME."""
-    rgb = np.asarray(Image.open(path).convert("RGB"))
-    gray = rgb.min(axis=2)
-    ink = gray < np.median(gray) - 40
-    ys, xs = np.nonzero(ink)
+    img = Image.open(path).convert("RGB")
+    scale = 1200 / max(img.size)
+    if scale < 1:
+        img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
+    rgb = np.asarray(img)
+    # Meta's segmentation is local (adaptive threshold), so shadows and gradients on a photo
+    # do not stretch the crop the way a global ink threshold would.
+    ys, xs = np.nonzero(segment(rgb) > 0)
     if len(xs) < 50:
         raise ValueError("no drawing found")
     x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
