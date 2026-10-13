@@ -47,8 +47,12 @@ def regions(kp: np.ndarray, mask: np.ndarray) -> dict[str, np.ndarray]:
         "r_leg": ([(p[12], p[14]), (p[14], p[16])], 1.0),
     }
     py, px = np.mgrid[0:FRAME, 0:FRAME].astype(np.float32)
-    dist = np.stack([np.minimum.reduce([seg_dist(px, py, a, b) for a, b in segs]) * w
-                     for segs, w in groups.values()])
+    dist = np.stack(
+        [
+            np.minimum.reduce([seg_dist(px, py, a, b) for a, b in segs]) * w
+            for segs, w in groups.values()
+        ]
+    )
     label = dist.argmin(axis=0)
     return {n: (label == i) & mask for i, n in enumerate(groups)}
 
@@ -95,8 +99,12 @@ def part_features(
     hull = cv2.contourArea(cv2.convexHull(max(cnts, key=cv2.contourArea))) if cnts else 1.0
     neck, hips = (p[5] + p[6]) / 2, (p[11] + p[12]) / 2
     py, px = np.mgrid[0:FRAME, 0:FRAME].astype(np.float32)
-    named = {"torso": (neck, hips), "shoulders": (p[5], p[6]), "hips": (p[11], p[12]),
-             "neck": (neck, p[NOSE])}
+    named = {
+        "torso": (neck, hips),
+        "shoulders": (p[5], p[6]),
+        "hips": (p[11], p[12]),
+        "neck": (neck, p[NOSE]),
+    }
     for lname, (a, b, c) in {**ARMS, **LEGS}.items():
         named[lname + "_u"], named[lname + "_l"] = (p[a], p[b]), (p[b], p[c])
     dm = {k: seg_dist(px, py, *v) for k, v in named.items()}
@@ -104,9 +112,13 @@ def part_features(
     n_ink = max(int(ink.sum()), 1)
     n_cc, _, stats, _ = cv2.connectedComponentsWithStats(ink_d.astype(np.uint8))
     n_components = float(min(int((stats[1:, cv2.CC_STAT_AREA] > 150).sum()), 10))
-    ctx = {"kp_mean": float(kp[:, 2].mean()), "mask_share": area / (FRAME**2),
-           "solidity": area / max(hull, 1.0), "ink_per_size": n_ink / size**2,
-           "n_components": n_components}
+    ctx = {
+        "kp_mean": float(kp[:, 2].mean()),
+        "mask_share": area / (FRAME**2),
+        "solidity": area / max(hull, 1.0),
+        "ink_per_size": n_ink / size**2,
+        "n_components": n_components,
+    }
 
     def disc(pt: np.ndarray, r: float) -> np.ndarray:
         return np.hypot(px - pt[0], py - pt[1]) <= r * size
@@ -117,10 +129,12 @@ def part_features(
         near_root = disc(p[a], 0.3) & (nd > 0.06 * size)
         parts[lname] = {
             "kind": 0.0 if lname in ARMS else 1.0,
-            "score_min": float(min(kp[b, 2], kp[c, 2])), "score_end": float(kp[c, 2]),
+            "score_min": float(min(kp[b, 2], kp[c, 2])),
+            "score_end": float(kp[c, 2]),
             "end_ink_dist": float(to_ink[at(p[c])]) / size,
             "mid_ink_dist": float(to_ink[at(p[b])]) / size,
-            "end_in_mask": float(mask_d[at(p[c])]), "len": length / size,
+            "end_in_mask": float(mask_d[at(p[c])]),
+            "len": length / size,
             "cov_ink": polyline_cover([p[a], p[b], p[c]], ink_d),
             "cov_mask": polyline_cover([p[a], p[b], p[c]], mask_d),
             "region": reg[lname].sum() / area,
@@ -133,13 +147,21 @@ def part_features(
             "unexp_root_abs": ink[near_root].sum() / size,
         }
     parts["head"] = {
-        "kind": 2.0, "score_min": float(kp[NOSE, 2]), "score_end": float(kp[NOSE, 2]),
-        "end_ink_dist": float(to_ink[at(nose)]) / size, "mid_ink_dist": 0.0,
-        "end_in_mask": float(mask_d[at(nose)]), "len": 0.0, "cov_ink": 0.0, "cov_mask": 0.0,
+        "kind": 2.0,
+        "score_min": float(kp[NOSE, 2]),
+        "score_end": float(kp[NOSE, 2]),
+        "end_ink_dist": float(to_ink[at(nose)]) / size,
+        "mid_ink_dist": 0.0,
+        "end_in_mask": float(mask_d[at(nose)]),
+        "len": 0.0,
+        "cov_ink": 0.0,
+        "cov_mask": 0.0,
         "region": reg["head"].sum() / area,
         "inkdens": float(ink[reg["head"]].sum() / (size + 1.0)),
         "region_ink_share": ink[reg["head"]].sum() / n_ink,
-        "band_ink": 0.0, "end_disc_ink": float(ink[disc(nose, 0.06)].mean()),
-        "unexp_root": 0.0, "unexp_root_abs": 0.0,
+        "band_ink": 0.0,
+        "end_disc_ink": float(ink[disc(nose, 0.06)].mean()),
+        "unexp_root": 0.0,
+        "unexp_root_abs": 0.0,
     }
     return {k: {**v, **ctx} for k, v in parts.items()}

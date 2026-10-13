@@ -36,19 +36,40 @@ FRAME = 1000
 MODEL = "drawn_humanoid_pose_estimator"
 # COCO-17 keypoint indices
 NOSE, LSHO, RSHO, LELB, RELB, LWRI, RWRI, LHIP, RHIP, LKNE, RKNE, LANK, RANK = (
-    0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
+    0,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
 )
 MIN_SCORE = 0.5  # every limb end must be this sure on the source, or the source is skipped
 MIN_LIMB_SHARE = 0.01  # a limb smaller than this share of the figure is too small to edit
 
 MISSING = {
-    "no_larm": ["l_arm"], "no_rarm": ["r_arm"], "no_arms": ["l_arm", "r_arm"],
-    "no_lleg": ["l_leg"], "no_rleg": ["r_leg"], "no_legs": ["l_leg", "r_leg"],
-    "no_head": ["head"], "no_larm_rleg": ["l_arm", "r_leg"], "no_rarm_lleg": ["r_arm", "l_leg"],
+    "no_larm": ["l_arm"],
+    "no_rarm": ["r_arm"],
+    "no_arms": ["l_arm", "r_arm"],
+    "no_lleg": ["l_leg"],
+    "no_rleg": ["r_leg"],
+    "no_legs": ["l_leg", "r_leg"],
+    "no_head": ["head"],
+    "no_larm_rleg": ["l_arm", "r_leg"],
+    "no_rarm_lleg": ["r_arm", "l_leg"],
 }
 EXTRA = {
-    "extra_arm_l": ["l_arm"], "extra_arm_r": ["r_arm"],
-    "extra_leg_l": ["l_leg"], "extra_leg_r": ["r_leg"], "extra_arm_leg": ["l_arm", "r_leg"],
+    "extra_arm_l": ["l_arm"],
+    "extra_arm_r": ["r_arm"],
+    "extra_leg_l": ["l_leg"],
+    "extra_leg_r": ["r_leg"],
+    "extra_arm_leg": ["l_arm", "r_leg"],
 }
 ROOT = {"l_arm": LSHO, "r_arm": RSHO, "l_leg": LHIP, "r_leg": RHIP}
 
@@ -117,8 +138,10 @@ def regions(kp: np.ndarray, mask: np.ndarray) -> dict[str, np.ndarray]:
     py, px = np.mgrid[0:FRAME, 0:FRAME].astype(np.float32)
     names = list(groups)
     dist = np.stack(
-        [np.minimum.reduce([seg_dist(px, py, a, b) for a, b in segs]) * w
-         for segs, w in groups.values()]
+        [
+            np.minimum.reduce([seg_dist(px, py, a, b) for a, b in segs]) * w
+            for segs, w in groups.values()
+        ]
     )
     label = dist.argmin(axis=0)
     return {n: (label == i) & mask for i, n in enumerate(names)}
@@ -127,10 +150,13 @@ def regions(kp: np.ndarray, mask: np.ndarray) -> dict[str, np.ndarray]:
 def paper(frame: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, float]:
     """Estimate the paper under the figure, and the noise level of the paper."""
     small = cv2.resize(frame, (250, 250), interpolation=cv2.INTER_AREA)
-    m = cv2.dilate(cv2.resize(mask.astype(np.uint8), (250, 250), interpolation=cv2.INTER_NEAREST),
-                   np.ones((5, 5), np.uint8))
-    bg = cv2.resize(cv2.inpaint(small, m, 5, cv2.INPAINT_TELEA), (FRAME, FRAME),
-                    interpolation=cv2.INTER_CUBIC)
+    m = cv2.dilate(
+        cv2.resize(mask.astype(np.uint8), (250, 250), interpolation=cv2.INTER_NEAREST),
+        np.ones((5, 5), np.uint8),
+    )
+    bg = cv2.resize(
+        cv2.inpaint(small, m, 5, cv2.INPAINT_TELEA), (FRAME, FRAME), interpolation=cv2.INTER_CUBIC
+    )
     resid = frame.astype(np.float32) - bg.astype(np.float32)
     free = ~cv2.dilate(mask.astype(np.uint8), np.ones((15, 15), np.uint8)).astype(bool)
     return bg, float(resid[free].std()) if free.any() else 2.0
@@ -155,8 +181,9 @@ def add_limbs(frame, parts, reg, kp, mask):
         best = None
         for ang in (35, -35, 50, -50, 65, -65, 80, -80, 25, -25):
             m = cv2.getRotationMatrix2D((float(root[0]), float(root[1])), ang, 1.0)
-            rm = cv2.warpAffine(src.astype(np.uint8), m, (FRAME, FRAME),
-                                flags=cv2.INTER_NEAREST) > 0
+            rm = (
+                cv2.warpAffine(src.astype(np.uint8), m, (FRAME, FRAME), flags=cv2.INTER_NEAREST) > 0
+            )
             if not rm.any() or rm[0].any() or rm[-1].any() or rm[:, 0].any() or rm[:, -1].any():
                 continue
             overlap = (rm & mask & ~src).sum() / rm.sum()
@@ -165,8 +192,9 @@ def add_limbs(frame, parts, reg, kp, mask):
         if best is None or best[0] > 0.2:
             return None
         _, m, rm = best
-        rot = cv2.warpAffine(frame, m, (FRAME, FRAME), flags=cv2.INTER_LINEAR,
-                             borderMode=cv2.BORDER_REPLICATE)
+        rot = cv2.warpAffine(
+            frame, m, (FRAME, FRAME), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+        )
         out[rm] = np.minimum(out[rm], rot[rm])
     return out
 
@@ -185,10 +213,18 @@ def main() -> int:
     ap.add_argument("out")
     ap.add_argument("--limit", type=int, default=0, help="only the first N drawings")
     ap.add_argument("--url", default="http://127.0.0.1:8080")
-    ap.add_argument("--missing-per-source", type=int, default=0,
-                    help="random subset of the missing variants per drawing (0 = all)")
-    ap.add_argument("--extra-per-source", type=int, default=0,
-                    help="random subset of the extra variants per drawing (0 = all)")
+    ap.add_argument(
+        "--missing-per-source",
+        type=int,
+        default=0,
+        help="random subset of the missing variants per drawing (0 = all)",
+    )
+    ap.add_argument(
+        "--extra-per-source",
+        type=int,
+        default=0,
+        help="random subset of the extra variants per drawing (0 = all)",
+    )
     a = ap.parse_args()
     out = Path(a.out)
     for d in ("ok", "missing_limb", "extra_limb"):
@@ -201,15 +237,21 @@ def main() -> int:
         try:
             frame = to_frame(path)
             kp = pose(frame, a.url)
-            low = [i for i in (LELB, RELB, LWRI, RWRI, LKNE, RKNE, LANK, RANK, NOSE)
-                   if kp[i, 2] < MIN_SCORE]
+            low = [
+                i
+                for i in (LELB, RELB, LWRI, RWRI, LKNE, RKNE, LANK, RANK, NOSE)
+                if kp[i, 2] < MIN_SCORE
+            ]
             if low:
                 raise ValueError(f"pose unsure about keypoints {low}")
             mask = segment(frame) > 0
             reg = regions(kp, mask)
             area = max(int(mask.sum()), 1)
-            small = [n for n in ("head", "l_arm", "r_arm", "l_leg", "r_leg")
-                     if reg[n].sum() / area < MIN_LIMB_SHARE]
+            small = [
+                n
+                for n in ("head", "l_arm", "r_arm", "l_leg", "r_leg")
+                if reg[n].sum() / area < MIN_LIMB_SHARE
+            ]
             if small:
                 raise ValueError(f"{small} too small to edit")
         except Exception as exc:  # noqa: BLE001 - report and carry on with the next drawing
@@ -231,8 +273,15 @@ def main() -> int:
         for v, cls, parts, img in jobs:
             name = f"{stem}__{v}.png"
             Image.fromarray(img).save(out / cls / name)
-            rows.append({"file": f"{cls}/{name}", "source": stem, "variant": v, "class": cls,
-                         "parts": "+".join(parts)})
+            rows.append(
+                {
+                    "file": f"{cls}/{name}",
+                    "source": stem,
+                    "variant": v,
+                    "class": cls,
+                    "parts": "+".join(parts),
+                }
+            )
     with open(out / "manifest.csv", "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["file", "source", "variant", "class", "parts"])
         w.writeheader()

@@ -49,24 +49,53 @@ def build_manifest(root: Path) -> list[dict]:
     for cls, files in real.items():
         for i, p in enumerate(files):
             test = p.stem in test_ok if cls == "ok" else i % 2 == 1
-            rows.append(dict(path=str(p), key=str(p), cls=cls, split="test" if test else "train",
-                             origin="real", source=p.stem, frame=True,
-                             parts=[] if cls == "ok" else None))
+            rows.append(
+                dict(
+                    path=str(p),
+                    key=str(p),
+                    cls=cls,
+                    split="test" if test else "train",
+                    origin="real",
+                    source=p.stem,
+                    frame=True,
+                    parts=[] if cls == "ok" else None,
+                )
+            )
     # variants/: edits of the team's own drawings; variants_meta/: edits of Meta Amateur Drawings
     for vdir in ("variants", "variants_meta"):
         for p in sorted((root / vdir).glob("*/*.png")):
             stem, variant = p.stem.split("__", 1)
             if vdir == "variants" and (variant == "orig" or stem in test_ok):
                 continue  # the real original is used instead / no leakage
-            rows.append(dict(path=str(p), key=str(p), cls=p.parent.name, split="train",
-                             origin="synthetic" if vdir == "variants" else "meta", source=stem,
-                             frame=False,
-                             parts=parts_of.get(f"{vdir}/{p.parent.name}/{p.name}", [])))
-    for folder, pattern, cls in (("labelled/new", "n*.png", "missing_limb"),
-                                 ("labelled/new5", "x*.png", "extra_limb")):
+            rows.append(
+                dict(
+                    path=str(p),
+                    key=str(p),
+                    cls=p.parent.name,
+                    split="train",
+                    origin="synthetic" if vdir == "variants" else "meta",
+                    source=stem,
+                    frame=False,
+                    parts=parts_of.get(f"{vdir}/{p.parent.name}/{p.name}", []),
+                )
+            )
+    for folder, pattern, cls in (
+        ("labelled/new", "n*.png", "missing_limb"),
+        ("labelled/new5", "x*.png", "extra_limb"),
+    ):
         for p in sorted((root / folder).glob(pattern)):
-            rows.append(dict(path=str(p), key=str(p), cls=cls, split="test", origin="hand",
-                             source="hand_edits", frame=True, parts=None))
+            rows.append(
+                dict(
+                    path=str(p),
+                    key=str(p),
+                    cls=cls,
+                    split="test",
+                    origin="hand",
+                    source="hand_edits",
+                    frame=True,
+                    parts=None,
+                )
+            )
     # the ok class is small: a few slightly rotated / scaled copies of each training ok drawing
     for r in [r for r in rows if r["cls"] == "ok" and r["split"] == "train"]:
         for k, aug in enumerate(((-6, 0.95), (6, 1.05), (0, 0.9))):
@@ -111,18 +140,20 @@ def features(frame: np.ndarray, kp: np.ndarray | None) -> dict[str, float]:
         for name, (a, b, c) in group.items():
             pts = [p[a], p[b], p[c]]
             length = float(np.linalg.norm(p[a] - p[b]) + np.linalg.norm(p[b] - p[c]))
-            per.append({
-                "score_min": min(kp[b, 2], kp[c, 2]),
-                "score_end": kp[c, 2],
-                "end_ink_dist": float(to_ink[at(p[c])]) / size,
-                "mid_ink_dist": float(to_ink[at(p[b])]) / size,
-                "end_in_mask": float(mask_d[at(p[c])]),
-                "len": length / size,
-                "cov_ink": polyline_cover(pts, ink_d),
-                "cov_mask": polyline_cover(pts, mask_d),
-                "region": reg[name].sum() / area,
-                "inkdens": ink[reg[name]].sum() / (length + 1.0),
-            })
+            per.append(
+                {
+                    "score_min": min(kp[b, 2], kp[c, 2]),
+                    "score_end": kp[c, 2],
+                    "end_ink_dist": float(to_ink[at(p[c])]) / size,
+                    "mid_ink_dist": float(to_ink[at(p[b])]) / size,
+                    "end_in_mask": float(mask_d[at(p[c])]),
+                    "len": length / size,
+                    "cov_ink": polyline_cover(pts, ink_d),
+                    "cov_mask": polyline_cover(pts, mask_d),
+                    "region": reg[name].sum() / area,
+                    "inkdens": ink[reg[name]].sum() / (length + 1.0),
+                }
+            )
         for k in per[0]:  # side-agnostic: sorted pair
             lo, hi = sorted(d[k] for d in per)
             out[f"{prefix}_{k}_lo"], out[f"{prefix}_{k}_hi"] = float(lo), float(hi)
@@ -145,9 +176,13 @@ def features(frame: np.ndarray, kp: np.ndarray | None) -> dict[str, float]:
     out["nose_ink_dist"] = float(to_ink[at(nose)]) / size
     # bone segments, each with its own distance map (gives "ink the skeleton does not explain")
     neck, hips = (p[5] + p[6]) / 2, (p[11] + p[12]) / 2
-    py, px = np.mgrid[0:mv.FRAME, 0:mv.FRAME].astype(np.float32)
-    named = {"torso": (neck, hips), "shoulders": (p[5], p[6]), "hips": (p[11], p[12]),
-             "neck": (neck, p[mv.NOSE])}
+    py, px = np.mgrid[0 : mv.FRAME, 0 : mv.FRAME].astype(np.float32)
+    named = {
+        "torso": (neck, hips),
+        "shoulders": (p[5], p[6]),
+        "hips": (p[11], p[12]),
+        "neck": (neck, p[mv.NOSE]),
+    }
     for lname, (a, b, c) in {**ARMS, **LEGS}.items():
         named[lname + "_u"], named[lname + "_l"] = (p[a], p[b]), (p[b], p[c])
     dm = {k: mv.seg_dist(px, py, *v) for k, v in named.items()}
@@ -159,8 +194,13 @@ def features(frame: np.ndarray, kp: np.ndarray | None) -> dict[str, float]:
     out["n_components"] = float(min(int((stats[1:, cv2.CC_STAT_AREA] > 150).sum()), 10))
 
     # one feature row per body part: the unit the validator reports on (joint ok / absent)
-    ctx = {"kp_mean": out["kp_mean"], "mask_share": out["mask_share"], "solidity": out["solidity"],
-           "ink_per_size": n_ink / size**2, "n_components": out["n_components"]}
+    ctx = {
+        "kp_mean": out["kp_mean"],
+        "mask_share": out["mask_share"],
+        "solidity": out["solidity"],
+        "ink_per_size": n_ink / size**2,
+        "n_components": out["n_components"],
+    }
 
     def disc(pt: np.ndarray, r: float) -> np.ndarray:
         return np.hypot(px - pt[0], py - pt[1]) <= r * size
@@ -171,10 +211,12 @@ def features(frame: np.ndarray, kp: np.ndarray | None) -> dict[str, float]:
         near_root = disc(p[a], 0.3) & (nd > 0.06 * size)
         parts[lname] = {
             "kind": 0.0 if lname in ARMS else 1.0,
-            "score_min": float(min(kp[b, 2], kp[c, 2])), "score_end": float(kp[c, 2]),
+            "score_min": float(min(kp[b, 2], kp[c, 2])),
+            "score_end": float(kp[c, 2]),
             "end_ink_dist": float(to_ink[at(p[c])]) / size,
             "mid_ink_dist": float(to_ink[at(p[b])]) / size,
-            "end_in_mask": float(mask_d[at(p[c])]), "len": length / size,
+            "end_in_mask": float(mask_d[at(p[c])]),
+            "len": length / size,
             "cov_ink": polyline_cover([p[a], p[b], p[c]], ink_d),
             "cov_mask": polyline_cover([p[a], p[b], p[c]], mask_d),
             "region": reg[lname].sum() / area,
@@ -187,13 +229,22 @@ def features(frame: np.ndarray, kp: np.ndarray | None) -> dict[str, float]:
             "unexp_root_abs": ink[near_root].sum() / size,
         }
     parts["head"] = {
-        "kind": 2.0, "score_min": float(kp[mv.NOSE, 2]), "score_end": float(kp[mv.NOSE, 2]),
-        "end_ink_dist": out["nose_ink_dist"], "mid_ink_dist": 0.0,
+        "kind": 2.0,
+        "score_min": float(kp[mv.NOSE, 2]),
+        "score_end": float(kp[mv.NOSE, 2]),
+        "end_ink_dist": out["nose_ink_dist"],
+        "mid_ink_dist": 0.0,
         "end_in_mask": out["nose_in_mask"],
-        "len": 0.0, "cov_ink": 0.0, "cov_mask": 0.0, "region": out["head_region"],
-        "inkdens": out["head_inkdens"], "region_ink_share": ink[reg["head"]].sum() / n_ink,
-        "band_ink": 0.0, "end_disc_ink": float(ink[disc(nose, 0.06)].mean()),
-        "unexp_root": 0.0, "unexp_root_abs": 0.0,
+        "len": 0.0,
+        "cov_ink": 0.0,
+        "cov_mask": 0.0,
+        "region": out["head_region"],
+        "inkdens": out["head_inkdens"],
+        "region_ink_share": ink[reg["head"]].sum() / n_ink,
+        "band_ink": 0.0,
+        "end_disc_ink": float(ink[disc(nose, 0.06)].mean()),
+        "unexp_root": 0.0,
+        "unexp_root_abs": 0.0,
     }
     out["_parts"] = {k: {**v, **ctx} for k, v in parts.items()}
     return out
@@ -208,13 +259,17 @@ def extract(root: Path) -> None:
         if r["key"] in cache:
             continue
         try:
-            frame = (mv.to_frame(Path(r["path"])) if r["frame"]
-                     else np.asarray(Image.open(r["path"]).convert("RGB")))
+            frame = (
+                mv.to_frame(Path(r["path"]))
+                if r["frame"]
+                else np.asarray(Image.open(r["path"]).convert("RGB"))
+            )
             if "aug" in r:
                 ang, sc = r["aug"]
                 m = cv2.getRotationMatrix2D((mv.FRAME / 2, mv.FRAME / 2), ang, sc)
-                frame = cv2.warpAffine(frame, m, (mv.FRAME, mv.FRAME),
-                                       borderMode=cv2.BORDER_REPLICATE)
+                frame = cv2.warpAffine(
+                    frame, m, (mv.FRAME, mv.FRAME), borderMode=cv2.BORDER_REPLICATE
+                )
             try:
                 kp = mv.pose(frame, "http://127.0.0.1:8080")
             except ValueError:
@@ -232,8 +287,10 @@ def extract(root: Path) -> None:
 
 def evaluate(name, y_true, y_pred) -> dict:
     n = len(y_true)
-    cm = [[sum(1 for t, q in zip(y_true, y_pred, strict=True) if t == a and q == b)
-           for b in CLASSES] for a in CLASSES]
+    cm = [
+        [sum(1 for t, q in zip(y_true, y_pred, strict=True) if t == a and q == b) for b in CLASSES]
+        for a in CLASSES
+    ]
     recall = {a: (cm[i][i] / sum(cm[i]) if sum(cm[i]) else None) for i, a in enumerate(CLASSES)}
     acc = sum(cm[i][i] for i in range(len(CLASSES))) / max(n, 1)
     print(f"\n== {name}: n={n} accuracy={acc:.2f}")
@@ -258,7 +315,8 @@ def train_image(root: Path) -> None:
     cache = pickle.loads((root / "limb_features.pkl").read_bytes())
     rows = [r for r in build_manifest(root) if "error" not in cache.get(r["key"], {"error": 1})]
     names = sorted({k for r in rows for k in cache[r["key"]] if k != "_parts"} - {"no_pose"}) + [
-        "no_pose"]
+        "no_pose"
+    ]
     X = np.array([[cache[r["key"]].get(k, 0.0) for k in names] for r in rows])
     y = np.array([r["cls"] for r in rows])
     split = np.array([r["split"] for r in rows])
@@ -266,31 +324,37 @@ def train_image(root: Path) -> None:
     groups = np.array([r["source"] for r in rows])
     # "not a person" has too few examples to learn; it is only reported on the test side
     tr, te = (split == "train") & (y != "not_a_person"), split == "test"
-    print(f"train {tr.sum()} (synthetic {(origin[tr] == 'synthetic').sum()}, "
-          f"real {(origin[tr] == 'real').sum()}, aug {(origin[tr] == 'aug').sum()}); "
-          f"test {te.sum()} "
-          f"(hand {(origin[te] == 'hand').sum()}, real {(origin[te] == 'real').sum()})")
+    print(
+        f"train {tr.sum()} (synthetic {(origin[tr] == 'synthetic').sum()}, "
+        f"real {(origin[tr] == 'real').sum()}, aug {(origin[tr] == 'aug').sum()}); "
+        f"test {te.sum()} "
+        f"(hand {(origin[te] == 'hand').sum()}, real {(origin[te] == 'real').sum()})"
+    )
     print("train per class:", {c: int((y[tr] == c).sum()) for c in CLASSES})
     print("test per class: ", {c: int((y[te] == c).sum()) for c in CLASSES})
 
     models = {
         "random_forest": RandomForestClassifier(
-            n_estimators=400, min_samples_leaf=2, class_weight="balanced_subsample",
-            random_state=0),
-        "logistic": make_pipeline(StandardScaler(), LogisticRegression(
-            max_iter=2000, C=0.5, class_weight="balanced")),
+            n_estimators=400, min_samples_leaf=2, class_weight="balanced_subsample", random_state=0
+        ),
+        "logistic": make_pipeline(
+            StandardScaler(), LogisticRegression(max_iter=2000, C=0.5, class_weight="balanced")
+        ),
     }
     results: dict = {"features": names}
     cv = GroupKFold(n_splits=5)
     for mname, model in models.items():
         pred_cv = cross_val_predict(model, X[tr], y[tr], groups=groups[tr], cv=cv)
         results[f"{mname}/train_cv"] = evaluate(
-            f"{mname}: grouped 5-fold CV on TRAIN", y[tr], pred_cv)
+            f"{mname}: grouped 5-fold CV on TRAIN", y[tr], pred_cv
+        )
         model.fit(X[tr], y[tr])
         pred = model.predict(X)
-        for gname, sel in (("all test", te),
-                           ("hand-made edits (2 source drawings)", te & (origin == "hand")),
-                           ("real drawings", te & (origin == "real"))):
+        for gname, sel in (
+            ("all test", te),
+            ("hand-made edits (2 source drawings)", te & (origin == "hand")),
+            ("real drawings", te & (origin == "real")),
+        ):
             results[f"{mname}/{gname}"] = evaluate(f"{mname}: {gname}", y[sel], pred[sel])
     # baseline: the pose model's own confidence, "problem if any limb end is unsure"
     idx = {k: i for i, k in enumerate(names)}
@@ -298,8 +362,8 @@ def train_image(root: Path) -> None:
     base = np.where(sc < 0.5, "missing_limb", "ok")
     sel = te & np.isin(y, ["ok", "missing_limb", "extra_limb"])
     results["baseline/pose_confidence"] = evaluate(
-        "baseline: pose confidence < 0.5 => missing_limb (test ok/missing/extra)",
-        y[sel], base[sel])
+        "baseline: pose confidence < 0.5 => missing_limb (test ok/missing/extra)", y[sel], base[sel]
+    )
     rf = models["random_forest"]
     top = sorted(zip(rf.feature_importances_, names, strict=True), reverse=True)[:12]
     print("\ntop features:", [(n, round(float(v), 3)) for v, n in top])
@@ -321,24 +385,31 @@ def train(root: Path) -> None:
     X = np.array([[f[k] for k in pn] for _, _, f in parts])
     usable = np.array([r["parts"] is not None for r, _, _ in parts])
     train_m = np.array([r["split"] == "train" for r, _, _ in parts]) & usable
-    miss = np.array([int(r["cls"] == "missing_limb" and part in (r["parts"] or []))
-                     for r, part, _ in parts])
-    extra = np.array([int(r["cls"] == "extra_limb" and part in (r["parts"] or []))
-                      for r, part, _ in parts])
+    miss = np.array(
+        [int(r["cls"] == "missing_limb" and part in (r["parts"] or [])) for r, part, _ in parts]
+    )
+    extra = np.array(
+        [int(r["cls"] == "extra_limb" and part in (r["parts"] or [])) for r, part, _ in parts]
+    )
     groups = np.array([r["source"] for r, _, _ in parts])
-    print(f"part rows: train {train_m.sum()} (absent {miss[train_m].sum()}, "
-          f"extra {extra[train_m].sum()}), all {len(parts)}")
+    print(
+        f"part rows: train {train_m.sum()} (absent {miss[train_m].sum()}, "
+        f"extra {extra[train_m].sum()}), all {len(parts)}"
+    )
 
     def forest() -> RandomForestClassifier:
-        return RandomForestClassifier(n_estimators=300, min_samples_leaf=3, random_state=0,
-                                      class_weight="balanced_subsample")
+        return RandomForestClassifier(
+            n_estimators=300, min_samples_leaf=3, random_state=0, class_weight="balanced_subsample"
+        )
 
     # grouped CV on the training drawings -> honest part probabilities -> pick the two thresholds
     cv = GroupKFold(n_splits=5)
-    pm_cv = cross_val_predict(forest(), X[train_m], miss[train_m], groups=groups[train_m], cv=cv,
-                              method="predict_proba")[:, 1]
-    pe_cv = cross_val_predict(forest(), X[train_m], extra[train_m], groups=groups[train_m], cv=cv,
-                              method="predict_proba")[:, 1]
+    pm_cv = cross_val_predict(
+        forest(), X[train_m], miss[train_m], groups=groups[train_m], cv=cv, method="predict_proba"
+    )[:, 1]
+    pe_cv = cross_val_predict(
+        forest(), X[train_m], extra[train_m], groups=groups[train_m], cv=cv, method="predict_proba"
+    )[:, 1]
 
     def verdicts(idx: np.ndarray, pm: np.ndarray, pe: np.ndarray, tm: float, te: float) -> dict:
         best: dict[str, list] = {}
@@ -349,8 +420,9 @@ def train(root: Path) -> None:
         out = {}
         for k, (a, b) in best.items():
             m, e = a >= tm, b >= te
-            out[k] = ("missing_limb" if m and (not e or a / tm >= b / te)
-                      else "extra_limb" if e else "ok")
+            out[k] = (
+                "missing_limb" if m and (not e or a / tm >= b / te) else "extra_limb" if e else "ok"
+            )
         return out
 
     truth = {r["key"]: r["cls"] for r in images}
@@ -368,8 +440,9 @@ def train(root: Path) -> None:
     results: dict = {"thresholds": best_t, "part_features": pn}
     v = verdicts(tr_idx, pm_cv, pe_cv, tm, te)
     ks = list(v)
-    results["cv_train"] = evaluate("per-part model: grouped CV on TRAIN drawings",
-                                   [truth[k] for k in ks], [v[k] for k in ks])
+    results["cv_train"] = evaluate(
+        "per-part model: grouped CV on TRAIN drawings", [truth[k] for k in ks], [v[k] for k in ks]
+    )
 
     rf_m, rf_e = forest().fit(X[train_m], miss[train_m]), forest().fit(X[train_m], extra[train_m])
     all_idx = np.arange(len(parts))
@@ -378,20 +451,26 @@ def train(root: Path) -> None:
     for r in images:  # no skeleton at all => not a person
         if "_parts" not in cache[r["key"]]:
             v_all[r["key"]] = "not_a_person"
-    for gname, sel in (("all test", lambda r: r["split"] == "test"),
-                       ("hand-made edits (2 source drawings)", lambda r: r["origin"] == "hand"),
-                       ("real drawings", lambda r: r["split"] == "test" and r["origin"] == "real")):
+    for gname, sel in (
+        ("all test", lambda r: r["split"] == "test"),
+        ("hand-made edits (2 source drawings)", lambda r: r["origin"] == "hand"),
+        ("real drawings", lambda r: r["split"] == "test" and r["origin"] == "real"),
+    ):
         ks = [r["key"] for r in images if sel(r)]
-        results[f"test/{gname}"] = evaluate(f"per-part model: {gname}",
-                                            [truth[k] for k in ks], [v_all[k] for k in ks])
+        results[f"test/{gname}"] = evaluate(
+            f"per-part model: {gname}", [truth[k] for k in ks], [v_all[k] for k in ks]
+        )
     top = sorted(zip(rf_m.feature_importances_, pn, strict=True), reverse=True)[:8]
     print("absent-limb top features:", [(n, round(float(x), 3)) for x, n in top])
     top = sorted(zip(rf_e.feature_importances_, pn, strict=True), reverse=True)[:8]
     print("extra-limb top features:", [(n, round(float(x), 3)) for x, n in top])
-    joblib.dump({"missing": rf_m, "extra": rf_e, "part_features": pn, "thresholds": best_t},
-                root / "limb_checker_parts.joblib")
+    joblib.dump(
+        {"missing": rf_m, "extra": rf_e, "part_features": pn, "thresholds": best_t},
+        root / "limb_checker_parts.joblib",
+    )
     (root / "limb_checker_parts_results.json").write_text(
-        json.dumps(results, indent=1, default=float))
+        json.dumps(results, indent=1, default=float)
+    )
     print("saved limb_checker_parts.joblib and limb_checker_parts_results.json")
 
 

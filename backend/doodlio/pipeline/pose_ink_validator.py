@@ -50,8 +50,11 @@ class PoseInkValidator:
             validated=True,
             needs_review=bool(flagged),
             notes=["Please take another look at the drawing."] if flagged else [],
-            details={"p_missing": round(pm, 3), "p_extra": round(pe, 3),
-                     "thresholds": list(self.model.thresholds)},
+            details={
+                "p_missing": round(pm, 3),
+                "p_extra": round(pe, 3),
+                "thresholds": list(self.model.thresholds),
+            },
         )
 
 
