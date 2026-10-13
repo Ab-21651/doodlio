@@ -110,3 +110,10 @@ python scripts/pose_check.py path/to/drawing.png
 DOODLIO_CHROMIUM=... DOODLIO_AD_ROOT=... DOODLIO_AD_PYTHON=... pytest
 pytest -m "not e2e"
 ```
+
+
+## Web look and pages (Oct 2026)
+* Restyled to the POC's look: cream paper, dark-brown ink, coral / sun yellow / mint / sky / lavender, chunky inked buttons with offset shadows (neo-brutalist "doodle" style), frosted-glass chips on the landing hero, scroll reveals, a "working on it" pill while the server works, confetti when the mesh is built, a mascot whose eyes follow the cursor.
+* Pages: **Home**, **creator** (4 steps, unchanged behaviour, plus "Save to My Characters" after the mesh), **My Characters** (saved in this browser's localStorage only), **Templates**. Studio, Stories and live-motion pages are not built and are not linked.
+* Starter templates are 6 simple children's drawings from Meta's Amateur Drawings Dataset (CC BY-NC 4.0, attribution on the Templates page), cropped, paper turned white, 4 grey levels. They replace the synthetic ones. The deprecated `/api/analyze` baseline rejects 3 of them (odd poses), so the template test now checks that the creator accepts each one and its default frame has no warnings. Whether Meta's pose model gives a good skeleton on each has not been checked here (no pose server in the cloud sandbox).
+* Landing-page chips "Character Voice" and "Live Motion" are marked "soon"; "AI Rigging" is the real skeleton step.

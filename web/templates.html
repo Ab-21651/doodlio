@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doodlio: Templates</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="page"><div class="wrap">
+<div class="top"><div><h1>Templates 🎨</h1><p>Not sure what to draw? Pick one of these children’s drawings. You can trace it on the drawing pad or use it as it is, then give it a skeleton.</p></div></div>
+<div id="grid" class="grid"></div><p id="msg" class="hint"></p>
+<p class="fine" style="margin-top:28px">Drawings by children, from <a href="https://github.com/facebookresearch/AnimatedDrawings" target="_blank" rel="noopener">Meta’s Amateur Drawings Dataset</a> (CC BY-NC 4.0, non-commercial use).</p>
+</div></main>
+<footer id="foot"></footer>
+<script src="js/site.js"></script>
+<script>
+fetch('api/templates').then((r) => r.json()).then((tpls) => {
+  const g = document.getElementById('grid');
+  tpls.forEach((t) => {
+    const d = document.createElement('div'); d.className = 'tile rev in';
+    d.innerHTML = '<div class="pic"><img loading="lazy"></div><div class="meta"><h3></h3><div class="row"><a class="btn small mint" data-a="use">Use it</a><a class="btn small ghost" data-a="trace">Trace it</a></div></div>';
+    d.querySelector('img').src = t.url; d.querySelector('img').alt = t.name + ' template'; d.querySelector('h3').textContent = t.name;
+    d.querySelector('[data-a=use]').href = 'creator.html?use=1&template=' + encodeURIComponent(t.name);
+    d.querySelector('[data-a=trace]').href = 'creator.html?template=' + encodeURIComponent(t.name);
+    g.appendChild(d);
+  });
+  if (!tpls.length) document.getElementById('msg').textContent = 'No templates yet.';
+}).catch(() => { document.getElementById('msg').textContent = 'Cannot reach Doodlio. Is the server running?'; });
+</script>
+</body>
+</html>
