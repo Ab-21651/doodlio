@@ -99,6 +99,13 @@
           <li><i class="d ok"></i>found</li><li><i class="d uncertain"></i>not sure</li>
           <li><i class="d absent"></i>missing</li><li><i class="d user_confirmed"></i>you checked it</li>
         </ul>
+        <div id="skreview" class="review" role="status" aria-live="polite" hidden>
+          <p><b>Take another look at your picture.</b> Does your character have everything it needs: a head, two arms and two legs?</p>
+          <div class="actions">
+            <button class="btn ghost" id="skfine">It looks fine to me</button>
+            <button class="btn" id="skretry">Try another picture</button>
+          </div>
+        </div>
         <div id="skwarn" class="fwarn" role="status" aria-live="polite"></div>
         <p class="hint" id="skinfo"></p>
         <div class="actions">

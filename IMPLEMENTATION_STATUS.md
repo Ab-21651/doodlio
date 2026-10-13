@@ -88,6 +88,14 @@ Env: `DOODLIO_CHROMIUM=/opt/pw-browsers/chromium-1194/chrome-linux/chrome DOODLI
 * The `doodlio-pose` container was left running for testing; stop it with `sudo docker stop doodlio-pose` when done.
 * A bug found only by running every motion: `jumping_jacks` and `jesse_dance` need different retarget configs (`render.retarget_for`); now covered by a test.
 
+## Limb check (2026-10-13)
+`PoseInkValidator` (see README, "Limb check") is the default validator: a bundled 66 KB model, numpy only. It sets
+`needs_review` and the UI asks the child to look again; it changes no joint and blocks nothing. Tests: forest vs
+scikit-learn parity, golden feature values, validator behaviour (flag / no flag / no scores / crash / other frame
+size / bundled model), pipeline exposure, and a browser test of the prompt (dismiss + continue). Measured results and
+limits: `docs/limb_checker_results.md`. Not verified: other children's drawings; the prompt in a real session on a
+single machine with the real pose model (the model was only scored through the scripts).
+
 ## Scope change: animation descoped
 Request: "i dont need any action performed by character just want everything till mesh over body". The UI's step 4 is now "Mesh over body". `POST /animate` and the render code are kept, untested by the UI.
 

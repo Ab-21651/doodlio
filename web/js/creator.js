@@ -267,6 +267,7 @@
     const bad = state.blockers || [];
     $('#skwarn').textContent = bad.length ? `Some joints are marked missing (${bad.join(', ')}). Drag them to the right place, or press Looks right if they are fine.` : '';
     const v = state.validation || {};
+    $('#skreview').hidden = !(v.needs_review && !S.reviewSeen);
     $('#skinfo').textContent = `Joints from: ${state.pose_estimator}.` + (v.validated === false ? ' Limb checking is not switched on yet.' : '');
   }
   svg.addEventListener('pointerdown', (e) => {
@@ -296,6 +297,8 @@
   svg.addEventListener('pointerup', release);
   svg.addEventListener('pointercancel', release);
   $('#skback').addEventListener('click', () => go('frame'));
+  $('#skfine').addEventListener('click', () => { S.reviewSeen = true; $('#skreview').hidden = true; });
+  $('#skretry').addEventListener('click', () => $('#startover').click());
   $('#skok').addEventListener('click', async () => {
     try {
       render(await call(`/sessions/${S.sid}/skeleton`, json('PUT', { confirm_all: true })));
@@ -339,7 +342,7 @@
   });
   $('#startover').addEventListener('click', async () => {
     if (S.sid) await call(`/sessions/${S.sid}`, { method: 'DELETE' }).catch(() => {});
-    S.sid = null; blob = null; $('#upPreview').hidden = true; file.value = '';
+    S.sid = null; S.reviewSeen = false; blob = null; $('#upPreview').hidden = true; file.value = '';
     $('#meshprev').innerHTML = '<span class="hint">Press “Build mesh” to wrap Meta\'s mesh around the drawing.</span>';
     $('#meshinfo').textContent = ''; $('#vwire').disabled = $('#vbind').disabled = true;
     refresh(); go('choose');

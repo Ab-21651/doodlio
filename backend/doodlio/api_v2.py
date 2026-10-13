@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from .pipeline.errors import PipelineError
 from .pipeline.framing import FrameTransform
 from .pipeline.pose import TorchServePoseEstimator
+from .pipeline.pose_ink_validator import build_validator
 from .pipeline.service import PipelineService
 from .pipeline.settings import Settings
 
@@ -28,7 +29,7 @@ def get_service() -> PipelineService:
         s.pose_timeout_s,
         s.allow_remote_pose,
     )
-    return PipelineService(s, pose)
+    return PipelineService(s, pose, validator=build_validator(s))
 
 
 class FrameBody(BaseModel):

@@ -12,10 +12,12 @@ from PIL import Image
 
 from doodlio.api import app
 from doodlio.api_v2 import get_service
+from doodlio.pipeline.pose_ink_validator import PoseInkValidator
 from doodlio.pipeline.service import PipelineService
 from doodlio.pipeline.settings import Settings
 from doodlio.synth import Spec, render
 from tests.conftest import FakePoseEstimator, StubMesher
+from tests.test_pose_ink_validator import model as always_flag_model
 
 pytestmark = pytest.mark.e2e
 playwright = pytest.importorskip("playwright.sync_api")
@@ -183,6 +185,28 @@ def test_full_flow_upload_frame_skeleton_correct_mesh(page, base_url, tmp_path):
     page.click("#startover")
     page.wait_for_selector("#choose:not([hidden])")
     assert page.is_disabled("#check")  # the old drawing is gone
+
+
+def test_review_prompt_appears_names_no_reason_and_never_blocks(page, base_url, tmp_path):
+    svc = app.dependency_overrides[get_service]()
+    original, svc.validator = svc.validator, PoseInkValidator(always_flag_model(0.9, 0.9))
+    try:
+        page.goto(base_url + "/creator.html")
+        to_frame(page, png(Spec("dress", 2, 2, seed=5), tmp_path, "ok.png"))
+        zoom_in_to_character(page)
+        page.click("#fcontinue")
+        page.wait_for_selector("#skeleton:not([hidden])")
+        assert page.is_visible("#skreview")
+        text = page.inner_text("#skreview")
+        assert "Take another look" in text and "head, two arms and two legs" in text
+        assert not any(w in text.lower() for w in ("missing", "extra", "wrong", "error"))
+        page.screenshot(path=str(SHOTS / "creator-review.png"), full_page=True)
+        page.click("#skfine")  # dismissed: it does not come back for this picture
+        assert not page.is_visible("#skreview")
+        page.click("#skok")  # and nothing was blocked
+        page.wait_for_selector("#mesh:not([hidden])")
+    finally:
+        svc.validator = original
 
 
 def test_drawn_character_reaches_the_frame_step(page, base_url):

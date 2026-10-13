@@ -76,6 +76,25 @@ Reading it:
   paper with pencil and blue pen, a clear domain shift, and the result still holds up for missing
   limbs.
 
+## The shipped model (compact, "take another look" prompt only)
+
+The app does not name a reason, so what matters is "prompt or not". A compact forest pair (20 trees,
+depth 6, 66 KB, numpy only; thresholds 0.6 / 0.8 chosen on grouped cross-validation over the training
+drawings only) was exported with `scripts/export_limb_model.py` and scored on the 59 paper figures with
+`scripts/eval_paper_test.py FIG_DIR model.json`:
+
+| | prompted / left alone | 95% CI |
+|---|---|---|
+| Normal drawings left alone | 16/21 | 0.55-0.89 |
+| Missing-limb drawings prompted | 22/22 | 0.85-1.00 |
+| Extra-limb drawings prompted | 11/16 | 0.44-0.86 |
+| Any problem prompted | 33/38 | 0.73-0.94 |
+| Baseline (pose confidence < 0.5): left alone / missing / extra | 19/21, 13/22, 6/16 | |
+
+The 300-tree model gave nearly the same on the 39-image test (24/29 problems, 2/10 false alarms vs
+23/29 and 3/10), so the model was shrunk 100x. One drawer, one notebook: the intervals are sampling
+noise only.
+
 ## What this does and does not show
 
 * The pose model's own confidence is a useful, conservative signal: it never flagged a normal

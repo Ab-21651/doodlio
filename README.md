@@ -132,6 +132,7 @@ with the retarget config of its BVH family (`render.retarget_for`); the mesh sta
 | `DOODLIO_ALLOW_REMOTE_POSE` | off | the client refuses non-loopback hosts unless this is `1` |
 | `DOODLIO_AD_ROOT`, `DOODLIO_AD_PYTHON` | unset | Meta checkout and its Python (renderer) |
 | `DOODLIO_RENDER_TIMEOUT_S` | `300` | renderer subprocess limit |
+| `DOODLIO_LIMB_MODEL` | bundled | limb check: empty = bundled model, `off` = no check, or a model JSON path |
 
 ## API (`/api/v2`)
 `POST /sessions` (multipart `file`) → `PUT /sessions/{id}/frame` (`scale, tx, ty`) → `POST /sessions/{id}/process`
@@ -147,7 +148,24 @@ and the joints, so your own code can reuse the mesh.
 The old `/api/analyze` (classical limb counter) is kept as a deprecated **evaluation baseline**; it no longer
 gates anything.
 
-## Future limb validation: the integration point
+## Limb check ("take another look")
+After the skeleton step, a small model decides whether the child should look at their drawing again. It runs as a
+`LimbValidator` (`pipeline/pose_ink_validator.py`): per body part it looks at how much ink is at the end of each limb
+and along its bone, and at ink the skeleton does not explain, then two small random forests (numpy only, bundled as
+`backend/doodlio/assets/limb_checker.json`, 66 KB) give "something is missing" / "something is extra". If either
+fires the UI shows *"Take another look at your picture. Does your character have everything it needs…"* with
+**It looks fine to me** and **Try another picture**. It never says why, never marks a joint absent and never blocks
+the mesh.
+
+* Switch it off: `DOODLIO_LIMB_MODEL=off`; use another model file: `DOODLIO_LIMB_MODEL=/path/model.json`.
+* If the model file cannot be read the app carries on without the check (`/api/v2/health` shows the active validator).
+* Measured on the team's own 59 paper drawings (one drawer, never trained on): 22/22 missing-limb and 11/16
+  extra-limb drawings prompted, 16/21 normal drawings left alone. Small test, one drawer: see
+  `docs/limb_checker_results.md` for the numbers, the method and the limits.
+* Retrain / re-export: `scripts/make_limb_variants.py` -> `scripts/limb_checker.py features` ->
+  `scripts/export_limb_model.py` (needs scikit-learn; the app itself does not).
+
+## The validator integration point
 `pipeline/validation.py` defines `LimbValidator.validate(ValidationContext) -> ValidationReport`. It runs in
 `PipelineService.process`, after the skeleton exists and before any mesh binding. It receives the framed image,
 Meta's mask, the skeleton (positions + per-joint confidence) and the frame geometry; it returns a status per
@@ -157,8 +175,9 @@ joint (`ok` / `uncertain` / `absent`) and per bone (with `coverage`), and option
 * `absent` joints block animation (HTTP 409 `unresolved_joints`) until the child confirms or moves them;
 * the default `PassthroughValidator` changes nothing and says `validated: false`.
 
-**No validation algorithm is implemented.** Plug yours in by passing it to `PipelineService(..., validator=...)`.
-`limbcheck.py` (the old counter) is the baseline to compare against.
+The app uses `PoseInkValidator` (above) by default; plug another one in with `PipelineService(..., validator=...)`.
+`ValidationContext` also carries the pose model's raw 17 keypoints, and `ValidationReport.needs_review` is the
+"ask the child to look again" flag. `limbcheck.py` (the old counter) is the baseline to compare against.
 
 ## Tests
 ```
@@ -184,6 +203,9 @@ Doodlio's plumbing, not Meta's model. Markers: `e2e`, `meta_render`, `needs_torc
 * Sessions are stored on the server for up to an hour (the old "never stored" claim no longer holds); delete with
   "Start over" or `DELETE /sessions/{id}`.
 * Accuracy of the old limb counter: 223/225 on synthetic figures, **never measured on real children's drawings**.
+* The limb check was trained on edited copies of ~190 drawings and tested on 59 drawings from one person on lined
+  paper: it prompts on most problems but also on about a quarter of normal drawings, and it cannot tell a missing
+  limb from an extra one. Not measured on other children's drawings.
 * Docker/TorchServe: built and run on one machine (CachyOS, CPU) only. mmcv-full must be exactly 1.7.0 (mmpose
   0.29.0 rejects 1.7.1+, and there is no CPU wheel for 1.7.0 so the image compiles it).
 * Webcam control and chat are not built.
