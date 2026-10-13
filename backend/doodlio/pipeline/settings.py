@@ -36,6 +36,9 @@ class Settings:
     pose_timeout_s: float = 60.0
     allow_remote_pose: bool = False
 
+    # Limb check: "" = the model bundled in backend/doodlio/assets, "off" = no check, else a path
+    limb_model: str = ""
+
     # Meta AnimatedDrawings renderer: separate checkout + separate Python env (Meta's pins
     # conflict with Doodlio's), driven through a subprocess worker.
     ad_root: Path | None = None
@@ -54,6 +57,7 @@ class Settings:
             ("DOODLIO_TORCHSERVE_MGMT_URL", "torchserve_management_url", str),
             ("DOODLIO_POSE_MODEL", "pose_model", str),
             ("DOODLIO_POSE_TIMEOUT_S", "pose_timeout_s", float),
+            ("DOODLIO_LIMB_MODEL", "limb_model", str),
             ("DOODLIO_RENDER_TIMEOUT_S", "render_timeout_s", float),
         ]:
             if env in os.environ:

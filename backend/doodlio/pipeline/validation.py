@@ -37,6 +37,8 @@ class ValidationContext:
     skeleton: Skeleton  # frame-space coordinates, confidence, status per joint
     frame_size: int
     transform: dict = field(default_factory=dict)  # original -> frame transform record
+    # the pose model's raw 17 COCO keypoints as (x, y, score) in frame pixels, when it gave scores
+    keypoints: np.ndarray | None = None
 
 
 @dataclass
@@ -70,6 +72,8 @@ class ValidationReport:
     bones: list[BoneAssessment] = field(default_factory=list)
     unexplained: list[Region] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    needs_review: bool = False  # the child should take another look (no reason is given)
+    details: dict = field(default_factory=dict)  # scores / thresholds, for debugging and the report
 
     def to_dict(self) -> dict:
         return {
@@ -85,6 +89,8 @@ class ValidationReport:
             ],
             "unexplained": [{"bbox": list(r.bbox), "note": r.note} for r in self.unexplained],
             "notes": self.notes,
+            "needs_review": self.needs_review,
+            "details": self.details,
         }  # fmt: skip
 
 

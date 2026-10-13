@@ -60,7 +60,61 @@ def report(name: str, truth: list[str], pred: list[str]) -> dict:
     return res
 
 
+def flag_summary(name: str, truth: list[str], flagged: list[bool]) -> dict:
+    """Prompt-only view: the app asks the child to look again, it never names a reason."""
+    print(f"\n== {name}: n={len(truth)}")
+    res: dict = {}
+    for cls in ("ok", "missing_limb", "extra_limb"):
+        n = sum(1 for t in truth if t == cls)
+        k = sum(1 for t, f in zip(truth, flagged, strict=True) if t == cls and f)
+        shown = n - k if cls == "ok" else k
+        lo, hi = wilson(shown, n)
+        what = "left alone" if cls == "ok" else "flagged"
+        print(f"  {cls:13s} {what}: {shown}/{n} = {shown / max(n, 1):.2f}"
+              f"   95% CI {lo:.2f}-{hi:.2f}")
+        res[cls] = {"shown": shown, "n": n, "ci95": [round(lo, 2), round(hi, 2)]}
+    n_bad = sum(1 for t in truth if t != "ok")
+    caught = sum(1 for t, f in zip(truth, flagged, strict=True) if t != "ok" and f)
+    lo, hi = wilson(caught, n_bad)
+    print(f"  ANY problem flagged: {caught}/{n_bad} = {caught / n_bad:.2f}"
+          f"   95% CI {lo:.2f}-{hi:.2f}")
+    return res
+
+
+def main_flag(fig_dir: Path, model_path: Path, out_json: Path | None) -> None:
+    from doodlio.pipeline.limb_model import LimbModel
+
+    model = LimbModel.load(model_path)
+    rows = list(csv.DictReader((fig_dir / "manifest.csv").open()))
+    truth, flagged, base, detail = [], [], [], []
+    for r in rows:
+        frame = mv.to_frame(fig_dir / r["file"])
+        try:
+            kp = mv.pose(frame, URL)
+        except ValueError:
+            kp = None
+        f = lc.features(frame, kp)
+        if "_parts" not in f:  # no skeleton at all: ask for another look
+            fl, pm, pe, sc = True, None, None, 0.0
+        else:
+            fl, pm, pe = model.needs_review(f["_parts"])
+            sc = min(f["_parts"][p]["score_min"] for p in ("l_arm", "r_arm", "l_leg", "r_leg"))
+        truth.append(r["class"])
+        flagged.append(bool(fl))
+        base.append(sc < 0.5)
+        detail.append({"file": r["file"], "truth": r["class"], "flagged": bool(fl),
+                       "p_missing": pm, "p_extra": pe, "min_limb_score": round(float(sc), 2)})
+    result = {"model": flag_summary("limb checker (prompt only)", truth, flagged),
+              "baseline": flag_summary("baseline: pose confidence < 0.5", truth, base),
+              "thresholds": list(model.thresholds), "detail": detail}
+    if out_json:
+        out_json.write_text(json.dumps(result, indent=1, default=float))
+        print("\nwrote", out_json)
+
+
 def main(fig_dir: Path, model_path: Path, out_json: Path | None) -> None:
+    if model_path.suffix == ".json":
+        return main_flag(fig_dir, model_path, out_json)
     import joblib
 
     model = joblib.load(model_path)
