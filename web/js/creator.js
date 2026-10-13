@@ -141,7 +141,7 @@
       Object.assign(S, { sid: s.id, frame: s.frame_size, work: s.working_size, fit: s.default_transform.scale, t: { ...s.default_transform } });
       $('#status').textContent = '';
       openFrame();
-    } catch (err) { $('#status').textContent = err.message; }
+    } catch (err) { $('#status').textContent = err.message; Doodlio.mascot.worry('Oops! Read the note on the page.'); }
     refresh();
   });
 
@@ -244,7 +244,7 @@
       await call(`/sessions/${S.sid}/process`, { method: 'POST' });
       await openSkeleton();
       $('#fstatus').textContent = '';
-    } catch (err) { $('#fstatus').textContent = err.message; b.disabled = !S.ok; }
+    } catch (err) { $('#fstatus').textContent = err.message; b.disabled = !S.ok; Doodlio.mascot.worry('Oops! Read the note on the page.'); }
   });
 
   /* ---------- 3. skeleton: preview, drag to correct, confirm ---------- */
@@ -254,6 +254,7 @@
     $('#skimg').src = bust('framed.png');
     render(await call(`/sessions/${S.sid}/skeleton`));
     go('skeleton');
+    Doodlio.mascot.say('Drag any dot that is in the wrong place.');
   }
   function render(state) {
     sk = state.skeleton;
@@ -301,7 +302,7 @@
     try {
       render(await call(`/sessions/${S.sid}/skeleton`, json('PUT', { moves: { [j.dataset.joint]: [+j.getAttribute('cx'), +j.getAttribute('cy')] } })));
       $('#skstatus').textContent = '';
-    } catch (err) { $('#skstatus').textContent = err.message; }
+    } catch (err) { $('#skstatus').textContent = err.message; Doodlio.mascot.worry('Oops! Read the note on the page.'); }
   };
   svg.addEventListener('pointerup', release);
   svg.addEventListener('pointercancel', release);
@@ -313,7 +314,7 @@
       render(await call(`/sessions/${S.sid}/skeleton`, json('PUT', { confirm_all: true })));
       $('#skstatus').textContent = '';
       openMesh();
-    } catch (err) { $('#skstatus').textContent = err.message; }
+    } catch (err) { $('#skstatus').textContent = err.message; Doodlio.mascot.worry('Oops! Read the note on the page.'); }
   });
 
   /* ---------- 4. mesh over body (Meta's mesh + bone binding; no animation) ---------- */
@@ -342,12 +343,13 @@
             (u.bones_without_triangles.length ? `No triangles for: ${u.bones_without_triangles.join(', ')}. ` : '') +
             (u.unbound_triangles ? `${u.unbound_triangles} triangle(s) no bone reaches.` : '');
           $('#vwire').disabled = $('#vbind').disabled = false;
+          Doodlio.mascot.cheer('Your character has a mesh! Give it a name and save it.');
           showView(view); $('#mestatus').textContent = 'Done!'; $('#savebox').hidden = false;
           const r = $('#mego').getBoundingClientRect(); Doodlio.confetti(r.left + r.width / 2, r.top, 40); break;
         }
         if (m.status === 'error') throw new Error(m.error ? m.error.message : 'Building the mesh failed.');
       }
-    } catch (err) { $('#mestatus').textContent = err.message; }
+    } catch (err) { $('#mestatus').textContent = err.message; Doodlio.mascot.worry('Oops! Read the note on the page.'); }
     b.disabled = false;
   });
   $('#csave').addEventListener('click', async () => {
@@ -356,7 +358,7 @@
       const c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage(img, 0, 0, 320, 320);
       const saved = Doodlio.chars.add({ name: $('#cname').value.trim() || 'My character', thumb: c.toDataURL('image/jpeg', 0.85) });
       $('#cstatus').textContent = saved ? 'Saved! It is in My Characters, on this device.' : 'This device has no room left to save it. Delete an older character first.';
-      if (saved) { $('#cgo').hidden = false; $('#csave').disabled = true; }
+      if (saved) { $('#cgo').hidden = false; $('#csave').disabled = true; Doodlio.mascot.cheer('Saved! Meet it in My Characters.'); }
     } catch { $('#cstatus').textContent = 'Could not save it. Is the session still open?'; }
   });
   $('#startover').addEventListener('click', async () => {
