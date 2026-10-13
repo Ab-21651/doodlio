@@ -38,10 +38,11 @@ LEGS = {"l_leg": (11, 13, 15), "r_leg": (12, 14, 16)}
 def build_manifest(root: Path) -> list[dict]:
     rows = []
     parts_of: dict[str, list[str]] = {}
-    manifest = root / "variants/manifest.csv"
-    if manifest.exists():
-        for line in csv.DictReader(manifest.open()):
-            parts_of[line["file"]] = [x for x in line["parts"].split("+") if x]
+    for vdir in ("variants", "variants_meta"):
+        manifest = root / vdir / "manifest.csv"
+        if manifest.exists():
+            for line in csv.DictReader(manifest.open()):
+                parts_of[f"{vdir}/{line['file']}"] = [x for x in line["parts"].split("+") if x]
     real = {c: sorted((root / "labelled/sorted" / c).glob("*.png")) for c in CLASSES}
     ok_stems = [p.stem for p in real["ok"]]
     test_ok = HAND_SOURCES | {s for i, s in enumerate(ok_stems) if i % 3 == 1}
@@ -51,13 +52,16 @@ def build_manifest(root: Path) -> list[dict]:
             rows.append(dict(path=str(p), key=str(p), cls=cls, split="test" if test else "train",
                              origin="real", source=p.stem, frame=True,
                              parts=[] if cls == "ok" else None))
-    for p in sorted((root / "variants").glob("*/*.png")):
-        stem, variant = p.stem.split("__", 1)
-        if variant == "orig" or stem in test_ok:  # the real original is used instead / no leakage
-            continue
-        rows.append(dict(path=str(p), key=str(p), cls=p.parent.name, split="train",
-                         origin="synthetic", source=stem, frame=False,
-                         parts=parts_of.get(f"{p.parent.name}/{p.name}", [])))
+    # variants/: edits of the team's own drawings; variants_meta/: edits of Meta Amateur Drawings
+    for vdir in ("variants", "variants_meta"):
+        for p in sorted((root / vdir).glob("*/*.png")):
+            stem, variant = p.stem.split("__", 1)
+            if vdir == "variants" and (variant == "orig" or stem in test_ok):
+                continue  # the real original is used instead / no leakage
+            rows.append(dict(path=str(p), key=str(p), cls=p.parent.name, split="train",
+                             origin="synthetic" if vdir == "variants" else "meta", source=stem,
+                             frame=False,
+                             parts=parts_of.get(f"{vdir}/{p.parent.name}/{p.name}", [])))
     for folder, pattern, cls in (("labelled/new", "n*.png", "missing_limb"),
                                  ("labelled/new5", "x*.png", "extra_limb")):
         for p in sorted((root / folder).glob(pattern)):

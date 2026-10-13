@@ -171,12 +171,24 @@ def add_limbs(frame, parts, reg, kp, mask):
     return out
 
 
+def pick(variants: dict, n: int, rng) -> list[tuple[str, list[str]]]:
+    """All variants, or a random subset of n (siblings of one drawing are near-duplicates)."""
+    items = list(variants.items())
+    if n and n < len(items):
+        items = [items[i] for i in sorted(rng.choice(len(items), n, replace=False))]
+    return items
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("src")
     ap.add_argument("out")
     ap.add_argument("--limit", type=int, default=0, help="only the first N drawings")
     ap.add_argument("--url", default="http://127.0.0.1:8080")
+    ap.add_argument("--missing-per-source", type=int, default=0,
+                    help="random subset of the missing variants per drawing (0 = all)")
+    ap.add_argument("--extra-per-source", type=int, default=0,
+                    help="random subset of the extra variants per drawing (0 = all)")
     a = ap.parse_args()
     out = Path(a.out)
     for d in ("ok", "missing_limb", "extra_limb"):
@@ -208,9 +220,9 @@ def main() -> int:
         jobs = [("orig", "ok", [], frame)]
         jobs += [
             (v, "missing_limb", p, remove(frame, p, reg, bg, sigma, rng))
-            for v, p in MISSING.items()
+            for v, p in pick(MISSING, a.missing_per_source, rng)
         ]
-        for v, p in EXTRA.items():
+        for v, p in pick(EXTRA, a.extra_per_source, rng):
             img = add_limbs(frame, p, reg, kp, mask)
             if img is None:
                 skipped.append((f"{path.name}:{v}", "no rotation fits without overlapping"))
