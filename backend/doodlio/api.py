@@ -88,5 +88,18 @@ async def analyze_drawing(file: UploadFile = File(...)):  # noqa: B008
     return out
 
 
+class RevalidatingStaticFiles(StaticFiles):
+    """Static files that the browser must re-check on every load (cheap: the ETag answers 304).
+
+    Without a Cache-Control header browsers cache pages heuristically, so after an update a stale
+    index.html could be shown next to a new stylesheet.
+    """
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if WEB_DIR.is_dir():
-    app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+    app.mount("/", RevalidatingStaticFiles(directory=WEB_DIR, html=True), name="web")

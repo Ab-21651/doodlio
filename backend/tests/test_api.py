@@ -85,3 +85,8 @@ def test_tip_positions_land_on_the_cutout():
         py, px = min(h - 1, int(y * h)), min(w - 1, int(x * w))
         # a limb tip sits on the (filled) character, give or take a few pixels
         assert alpha[max(0, py - 6) : py + 7, max(0, px - 6) : px + 7].max() > 0
+
+
+def test_web_pages_must_be_revalidated_by_the_browser():
+    r = client.get("/index.html")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"

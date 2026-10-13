@@ -88,11 +88,11 @@ nav .demo{padding:.4em 1.1em}
 @keyframes float{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-10px) rotate(var(--r,0deg))}}
 .retarget{position:absolute;left:50%;top:60%;transform:translateX(-50%);z-index:4;background:var(--yellow);border:3px solid var(--ink);border-radius:999px;padding:.1em .8em;font:800 .85rem var(--body);color:#2b211c;box-shadow:2px 3px 0 var(--ink)}
 @media(max-width:560px){.chip{font-size:.8rem;padding:.3em .7em}.retarget{display:none}}
-.mascot{position:absolute;right:-6px;top:-34px;width:78px;height:78px;border-radius:50%;background:var(--yellow);border:3px solid var(--ink);box-shadow:3px 4px 0 var(--ink);z-index:5;animation:float 5s ease-in-out infinite;--r:6deg}
-.mascot .eye{position:absolute;top:28px;width:20px;height:22px;background:#fff;border:2.5px solid var(--ink);border-radius:50%;overflow:hidden}
+.mascot{position:absolute;right:-6px;top:-34px;width:78px;height:78px;border-radius:50%;background:var(--yellow);border:3px solid #2b211c;box-shadow:3px 4px 0 #2b211c;z-index:5;animation:float 5s ease-in-out infinite;--r:6deg}
+.mascot .eye{position:absolute;top:28px;width:20px;height:22px;background:#fff;border:2.5px solid #2b211c;border-radius:50%;overflow:hidden}
 .mascot .eye:nth-child(1){left:14px}.mascot .eye:nth-child(2){right:14px}
-.mascot .pupil{position:absolute;left:5px;top:6px;width:8px;height:9px;border-radius:50%;background:var(--ink);transition:transform .08s}
-.mascot .smile{position:absolute;left:24px;top:52px;width:28px;height:14px;border:3px solid var(--ink);border-top:0;border-radius:0 0 28px 28px}
+.mascot .pupil{position:absolute;left:5px;top:6px;width:8px;height:9px;border-radius:50%;background:#2b211c;transition:transform .08s}
+.mascot .smile{position:absolute;left:24px;top:52px;width:28px;height:14px;border:3px solid #2b211c;border-top:0;border-radius:0 0 28px 28px}
 .mascot:hover .smile{height:20px}
 /* shared figure motion: tracking figure and drawn figure move together */
 .arm-l{transform-origin:68px 90px;animation:wave 1.5s ease-in-out infinite}.arm-r{transform-origin:132px 90px;animation:wave 1.5s ease-in-out infinite reverse}
