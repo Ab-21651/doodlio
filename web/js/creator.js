@@ -11,7 +11,9 @@
   /* ---------- helpers ---------- */
   async function call(path, opts) {
     let r;
-    try { r = await fetch(`${API}${path}`, opts); } catch { throw new Error('Cannot reach Doodlio. Is the server running?'); }
+    const quiet = path.endsWith('/frame') && opts && opts.method === 'PUT'; // dragging the frame calls this a lot
+    if (!quiet) Doodlio.busy(1);
+    try { r = await fetch(`${API}${path}`, opts); } catch { throw new Error('Cannot reach Doodlio. Is the server running?'); } finally { if (!quiet) Doodlio.busy(-1); }
     if (r.status === 204) return null;
     let body = null;
     try { body = await r.json(); } catch { /* not JSON */ }
@@ -39,7 +41,7 @@
 
   /* ---------- 1. choose: upload / draw / template ---------- */
   const pad = $('#pad'), ctx = pad.getContext('2d');
-  let tab = 'upload', blob = null, color = '#241b3a', size = 6, erase = false, drawing = false;
+  let tab = 'upload', blob = null, color = '#2b211c', size = 6, erase = false, drawing = false;
   const undoStack = [];
   const blank = () => { ctx.fillStyle = '#fffdf6'; ctx.fillRect(0, 0, pad.width, pad.height); };
   blank();
@@ -106,14 +108,21 @@
     $('#guideNote').hidden = !url;
     if (url) { ctx.clearRect(0, 0, pad.width, pad.height); undoStack.length = 0; } // guide shows through, is never exported
   }
+  // a template can be traced on the pad, or used as it is (it then goes straight to framing)
+  const useAsIs = (t) => fetch(t.url).then((r) => r.blob()).then((bl) => { showTab('upload'); take(new File([bl], `${t.name}.png`, { type: bl.type || 'image/png' })); });
+  const trace = (t) => { showTab('draw'); setGuide(t.url); };
   fetch('api/templates').then((r) => r.json()).then((tpls) => {
     const el = $('#gal0'); el.innerHTML = '';
     tpls.forEach((t) => {
-      const b = document.createElement('button');
-      b.innerHTML = `<img src="${t.url}" alt="${t.name} template" loading="lazy">${t.name}`;
-      b.addEventListener('click', () => { showTab('draw'); setGuide(t.url); });
-      el.appendChild(b);
+      const d = document.createElement('div'); d.className = 'gt';
+      d.innerHTML = `<img src="${t.url}" alt="${t.name} template" loading="lazy"><b>${t.name}</b><div class="row"><button class="btn small ghost" data-a="trace">Trace it</button><button class="btn small mint" data-a="use">Use it</button></div>`;
+      d.querySelector('[data-a=trace]').addEventListener('click', () => trace(t));
+      d.querySelector('[data-a=use]').addEventListener('click', () => useAsIs(t));
+      el.appendChild(d);
     });
+    const q = new URLSearchParams(location.search), pick = tpls.find((t) => t.name === q.get('template'));
+    if (pick) (q.get('use') ? useAsIs(pick) : trace(pick));
+    else if (q.get('demo') && tpls[0]) useAsIs(tpls[0]); // Demo: the first sample drawing, as if it had been uploaded
   }).catch(() => {});
 
   const exportPad = () => new Promise((res) => {
@@ -333,18 +342,29 @@
             (u.bones_without_triangles.length ? `No triangles for: ${u.bones_without_triangles.join(', ')}. ` : '') +
             (u.unbound_triangles ? `${u.unbound_triangles} triangle(s) no bone reaches.` : '');
           $('#vwire').disabled = $('#vbind').disabled = false;
-          showView(view); $('#mestatus').textContent = 'Done!'; break;
+          showView(view); $('#mestatus').textContent = 'Done!'; $('#savebox').hidden = false;
+          const r = $('#mego').getBoundingClientRect(); Doodlio.confetti(r.left + r.width / 2, r.top, 40); break;
         }
         if (m.status === 'error') throw new Error(m.error ? m.error.message : 'Building the mesh failed.');
       }
     } catch (err) { $('#mestatus').textContent = err.message; }
     b.disabled = false;
   });
+  $('#csave').addEventListener('click', async () => {
+    try {
+      const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = bust('framed.png'); });
+      const c = document.createElement('canvas'); c.width = c.height = 320; c.getContext('2d').drawImage(img, 0, 0, 320, 320);
+      const saved = Doodlio.chars.add({ name: $('#cname').value.trim() || 'My character', thumb: c.toDataURL('image/jpeg', 0.85) });
+      $('#cstatus').textContent = saved ? 'Saved! It is in My Characters, on this device.' : 'This device has no room left to save it. Delete an older character first.';
+      if (saved) { $('#cgo').hidden = false; $('#csave').disabled = true; }
+    } catch { $('#cstatus').textContent = 'Could not save it. Is the session still open?'; }
+  });
   $('#startover').addEventListener('click', async () => {
     if (S.sid) await call(`/sessions/${S.sid}`, { method: 'DELETE' }).catch(() => {});
     S.sid = null; S.reviewSeen = false; blob = null; $('#upPreview').hidden = true; file.value = '';
     $('#meshprev').innerHTML = '<span class="hint">Press “Build mesh” to wrap Meta\'s mesh around the drawing.</span>';
     $('#meshinfo').textContent = ''; $('#vwire').disabled = $('#vbind').disabled = true;
+    $('#savebox').hidden = true; $('#csave').disabled = false; $('#cgo').hidden = true; $('#cname').value = '';
     refresh(); go('choose');
   });
 

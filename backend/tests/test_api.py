@@ -6,7 +6,6 @@ from PIL import Image
 
 from doodlio import templates
 from doodlio.api import app
-from doodlio.limbcheck import analyze
 from doodlio.synth import Spec, render
 
 client = TestClient(app)
@@ -24,8 +23,16 @@ def test_health():
 
 
 @pytest.mark.parametrize("tid", list(templates.TEMPLATES))
-def test_every_template_passes_the_classifier(tid):
-    assert analyze(Image.open(io.BytesIO(templates.png(tid)))).verdict == "ok"
+def test_every_template_opens_and_frames_cleanly(tid, client):
+    """Templates are real drawings, so the deprecated /api/analyze baseline is not their gate.
+
+    What matters is that the creator accepts them and the default frame needs no fixing.
+    """
+    png = templates.png(tid)
+    assert Image.open(io.BytesIO(png)).size == (512, 512)
+    s = client.post("/api/v2/sessions", files={"file": (f"{tid}.png", png, "image/png")}).json()
+    r = client.put(f"/api/v2/sessions/{s['id']}/frame", json=s["default_transform"]).json()
+    assert r["can_continue"], r["report"]
 
 
 def test_template_endpoints():

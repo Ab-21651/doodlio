@@ -86,7 +86,8 @@ def test_landing_has_required_copy(page, base_url):
     page.goto(base_url + "/")
     body = page.inner_text("body")
     for s in [
-        "Draw a character. Then move it like you.",
+        "Your drawings can move.",
+        "Bring My Drawing to Life",
         "No drawing skill needed · No rigging · Just a webcam",
         "Meet its skeleton",
         "Coming soon",
@@ -98,7 +99,7 @@ def test_landing_has_required_copy(page, base_url):
     page.evaluate("document.querySelectorAll('.rev').forEach(e => e.classList.add('in'))")
     page.wait_for_timeout(900)
     page.screenshot(path=str(SHOTS / "landing.png"), full_page=True)
-    page.click("nav >> text=Open the creator")
+    page.click("text=Bring My Drawing to Life")
     assert page.url.endswith("/creator.html")
 
 

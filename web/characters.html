@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Doodlio: My Characters</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<nav id="nav"></nav>
+<main class="page"><div class="wrap">
+<div class="top"><div><h1>My Characters ✏️</h1><p>Everyone you have brought to life lives here. They are saved in this browser only, so they are private to this device.</p></div>
+<a class="btn coral" href="creator.html" data-pop>＋ New character</a></div>
+<div id="grid" class="grid"></div>
+<div id="empty" class="box empty" hidden><div class="big">🐣</div><h2>No characters yet</h2><p class="hint">Make your first one. It takes about a minute.</p><a class="btn coral" href="creator.html">Bring a drawing to life</a></div>
+</div></main>
+<footer id="foot"></footer>
+<script src="js/site.js"></script>
+<script>
+const grid = document.getElementById('grid'), empty = document.getElementById('empty');
+function draw() {
+  const all = Doodlio.chars.all();
+  empty.hidden = all.length > 0; grid.innerHTML = '';
+  all.forEach((c) => {
+    const t = document.createElement('div'); t.className = 'tile rev in';
+    t.innerHTML = `<div class="pic"><img alt=""></div><div class="meta"><input aria-label="Name" maxlength="30"><small></small>
+      <div class="row"><a class="btn small mint" href="creator.html">＋ Make another</a><button class="btn small ghost" data-del aria-label="Delete">🗑 Delete</button></div></div>`;
+    t.querySelector('img').src = c.thumb; t.querySelector('img').alt = c.name;
+    t.querySelector('input').value = c.name;
+    t.querySelector('input').addEventListener('change', (e) => Doodlio.chars.rename(c.id, e.target.value.trim() || 'My character'));
+    t.querySelector('small').textContent = 'Made ' + new Date(c.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    t.querySelector('[data-del]').addEventListener('click', () => { if (confirm(`Delete ${c.name}? This cannot be undone.`)) { Doodlio.chars.remove(c.id); draw(); } });
+    grid.appendChild(t);
+  });
+}
+draw();
+</script>
+</body>
+</html>
