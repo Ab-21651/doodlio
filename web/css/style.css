@@ -218,11 +218,56 @@ canvas#pad{width:100%;max-width:640px;aspect-ratio:1;background:#fffdf6;border:4
 .savebox{border:3px dashed var(--mint);border-radius:20px;padding:14px;margin-top:6px;animation:pagein .4s both}
 .savebox[hidden]{display:none}
 
-/* fidget spinner shown only when the server takes more than a moment */
-#fidget{position:fixed;right:20px;bottom:76px;z-index:59;width:190px;background:var(--card);border:3px solid var(--ink);border-radius:24px;box-shadow:var(--shadow);padding:10px 12px 12px;text-align:center;transform:translateY(30px) scale(.9);opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .25s}
+/* toy card (fidget spinner / bubble pop + a tip), shown only when the server takes more than a moment */
+#fidget{position:fixed;right:20px;bottom:76px;z-index:59;width:216px;background:var(--card);border:3px solid var(--ink);border-radius:24px;box-shadow:var(--shadow);padding:10px 12px 12px;text-align:center;transform:translateY(30px) scale(.9);opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .25s}
 #fidget.on{transform:none;opacity:1;pointer-events:auto}
-#fidget b{display:block;font:800 1rem var(--display);line-height:1.1}
-#fidget small{display:block;color:var(--muted);font-weight:700;margin-top:2px}
-#fidget svg{width:130px;height:130px;touch-action:none;cursor:grab;display:block;margin:4px auto 0;border-radius:50%;outline-offset:2px}
+#fidget .tt{display:flex;gap:6px;justify-content:center;margin-bottom:6px}
+#fidget .tt button{border:2.5px solid var(--ink);background:var(--card);color:var(--ink);border-radius:999px;font:800 .85rem var(--body);padding:.1em .8em;cursor:pointer}
+#fidget .tt button.on{background:var(--yellow);color:#2b211c}
+#fidget small{display:block;color:var(--muted);font-weight:700;margin-top:4px;font-size:.78rem}
+#fidget svg{width:120px;height:120px;touch-action:none;cursor:grab;display:block;margin:0 auto;border-radius:50%;outline-offset:2px}
 #fidget svg:active{cursor:grabbing}
-@media(max-width:560px){#fidget{width:150px;right:10px;bottom:70px}#fidget svg{width:100px;height:100px}}
+#fidget .sea{position:relative;height:120px;border:2.5px solid var(--ink);border-radius:16px;overflow:hidden;background:linear-gradient(#eaf7ff,#cfeaff);touch-action:manipulation}
+.bub{position:absolute;bottom:-50px;border-radius:50%;border:2.5px solid #2b211c;opacity:.88;cursor:pointer;animation:rise linear forwards;box-shadow:inset -4px -4px 0 rgba(255,255,255,.5)}
+@keyframes rise{to{transform:translateY(-190px)}}
+.bub.gone{animation:none;transform:scale(1.7);opacity:0;transition:transform .2s,opacity .2s;pointer-events:none}
+#fidget .tip{margin:.55em 0 0;font-size:.8rem;line-height:1.3;font-weight:700;text-align:left}
+#fidget .tip b{color:var(--coral)}
+@media(max-width:560px){#fidget{width:176px;right:10px;bottom:70px}#fidget svg,#fidget .sea{width:100px;height:100px}}
+
+/* Doodle, the corner mascot */
+.pal{position:fixed;left:18px;bottom:18px;z-index:58;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+.pal .face{pointer-events:auto;position:relative;width:62px;height:62px;border-radius:50%;background:var(--yellow);border:3px solid #2b211c;box-shadow:3px 4px 0 #2b211c;cursor:pointer;padding:0;animation:bob 4s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-4px)}}
+.pal .face:active{transform:scale(.92)}
+.pal .eye{position:absolute;top:21px;width:18px;height:20px;background:#fff;border:2.5px solid #2b211c;border-radius:50%;overflow:hidden}
+.pal .eye:nth-child(1){left:10px}.pal .eye:nth-child(2){right:10px}
+.pal .pupil{position:absolute;left:4px;top:5px;width:7px;height:8px;border-radius:50%;background:#2b211c;transition:transform .08s}
+.pal .smile{position:absolute;left:19px;top:44px;width:22px;height:11px;border:3px solid #2b211c;border-top:0;border-radius:0 0 22px 22px}
+.pal .say{order:-1;max-width:240px;background:var(--card);border:3px solid var(--ink);border-radius:18px;box-shadow:var(--shadow);padding:.5em .9em;font-weight:800;font-size:.95rem;line-height:1.3;transform:scale(.8) translateY(8px);transform-origin:left bottom;opacity:0;transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .2s}
+.pal.talk .say{opacity:1;transform:none}
+.pal[data-mood=cheer] .face{animation:hop2 .5s ease 3}
+.pal[data-mood=cheer] .smile{height:17px;background:#fff}
+.pal[data-mood=worried] .smile{border-bottom:0;border-top:3px solid #2b211c;border-radius:22px 22px 0 0;top:47px;height:9px}
+.pal[data-mood=worried] .face::after{content:"💧";position:absolute;right:-8px;top:-6px;font-size:16px;animation:drip 1s ease-in infinite}
+@keyframes hop2{0%,100%{transform:translateY(0)}40%{transform:translateY(-16px) rotate(-8deg)}70%{transform:translateY(0) rotate(6deg)}}
+@keyframes drip{from{transform:translateY(0);opacity:1}to{transform:translateY(14px);opacity:0}}
+@media(max-width:900px){.pal{display:none}}
+
+/* page-flip wipe between pages */
+#flip{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:4px;background:var(--coral);color:#fff;font:800 2.4rem var(--display);transform:translateX(102%);pointer-events:none;transition:transform .26s cubic-bezier(.65,0,.35,1)}
+#flip::before{content:"";position:absolute;left:0;top:0;bottom:0;width:26px;background:var(--yellow);border-right:3px solid #2b211c}
+#flip.in{transform:none;pointer-events:auto}
+#flip.cover{transform:none;transition:none;pointer-events:auto}
+#flip.leave{transform:translateX(-102%);transition:transform .36s cubic-bezier(.65,0,.35,1)}
+#flip .pencil{font-size:3.6rem;animation:scribble .35s ease-in-out infinite alternate}
+
+/* sparkle trail, secret rain, nav buttons */
+.spk{position:fixed;pointer-events:none;z-index:98;transform:translate(-50%,-50%);animation:spark .8s ease-out forwards;line-height:1}
+@keyframes spark{from{opacity:1;transform:translate(-50%,-50%) scale(1)}to{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + 28px)) scale(.3) rotate(140deg)}}
+.rain{position:fixed;top:-60px;z-index:97;pointer-events:none;animation:rain 2.6s ease-in forwards}
+@keyframes rain{to{transform:translateY(115vh) rotate(360deg)}}
+.brand .mark.spin{animation:spin 1.2s ease}
+@keyframes spin{to{transform:rotate(720deg) scale(1.15)}}
+button.help{background:var(--card);color:var(--ink);cursor:pointer;font-size:1.1rem;padding:0}
+.help.off{opacity:.45;filter:grayscale(1)}

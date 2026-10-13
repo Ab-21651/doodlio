@@ -100,7 +100,7 @@ def test_landing_has_required_copy(page, base_url):
     page.wait_for_timeout(900)
     page.screenshot(path=str(SHOTS / "landing.png"), full_page=True)
     page.click("text=Bring My Drawing to Life")
-    assert page.url.endswith("/creator.html")
+    page.wait_for_url("**/creator.html")  # the page-flip wipe delays the navigation by a moment
 
 
 def tx(page):
