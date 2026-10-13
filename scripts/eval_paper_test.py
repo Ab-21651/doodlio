@@ -39,8 +39,9 @@ def report(name: str, truth: list[str], pred: list[str]) -> dict:
     print(f"{'':14s}" + "".join(f"{p[:9]:>11s}" for p in LABELS))
     res: dict = {"confusion": {}}
     for t in ("ok", "missing_limb", "extra_limb"):
-        row = [sum(1 for a, b in zip(truth, pred, strict=True) if a == t and b == p)
-               for p in LABELS]
+        row = [
+            sum(1 for a, b in zip(truth, pred, strict=True) if a == t and b == p) for p in LABELS
+        ]
         res["confusion"][t] = row
         print(f"{t:14s}" + "".join(f"{v:11d}" for v in row))
     for t in ("ok", "missing_limb", "extra_limb"):
@@ -54,8 +55,9 @@ def report(name: str, truth: list[str], pred: list[str]) -> dict:
     fp = sum(1 for a, b in flagged if not a and b)
     fn = sum(1 for a, b in flagged if a and not b)
     tn = sum(1 for a, b in flagged if not a and not b)
-    print(f"  any problem flagged: caught {tp}/{tp + fn}, "
-          f"false alarms {fp}/{fp + tn} normal drawings")
+    print(
+        f"  any problem flagged: caught {tp}/{tp + fn}, false alarms {fp}/{fp + tn} normal drawings"
+    )
     res["flag"] = {"caught": tp, "problems": tp + fn, "false_alarms": fp, "normal": fp + tn}
     return res
 
@@ -70,14 +72,16 @@ def flag_summary(name: str, truth: list[str], flagged: list[bool]) -> dict:
         shown = n - k if cls == "ok" else k
         lo, hi = wilson(shown, n)
         what = "left alone" if cls == "ok" else "flagged"
-        print(f"  {cls:13s} {what}: {shown}/{n} = {shown / max(n, 1):.2f}"
-              f"   95% CI {lo:.2f}-{hi:.2f}")
+        print(
+            f"  {cls:13s} {what}: {shown}/{n} = {shown / max(n, 1):.2f}   95% CI {lo:.2f}-{hi:.2f}"
+        )
         res[cls] = {"shown": shown, "n": n, "ci95": [round(lo, 2), round(hi, 2)]}
     n_bad = sum(1 for t in truth if t != "ok")
     caught = sum(1 for t, f in zip(truth, flagged, strict=True) if t != "ok" and f)
     lo, hi = wilson(caught, n_bad)
-    print(f"  ANY problem flagged: {caught}/{n_bad} = {caught / n_bad:.2f}"
-          f"   95% CI {lo:.2f}-{hi:.2f}")
+    print(
+        f"  ANY problem flagged: {caught}/{n_bad} = {caught / n_bad:.2f}   95% CI {lo:.2f}-{hi:.2f}"
+    )
     return res
 
 
@@ -102,11 +106,22 @@ def main_flag(fig_dir: Path, model_path: Path, out_json: Path | None) -> None:
         truth.append(r["class"])
         flagged.append(bool(fl))
         base.append(sc < 0.5)
-        detail.append({"file": r["file"], "truth": r["class"], "flagged": bool(fl),
-                       "p_missing": pm, "p_extra": pe, "min_limb_score": round(float(sc), 2)})
-    result = {"model": flag_summary("limb checker (prompt only)", truth, flagged),
-              "baseline": flag_summary("baseline: pose confidence < 0.5", truth, base),
-              "thresholds": list(model.thresholds), "detail": detail}
+        detail.append(
+            {
+                "file": r["file"],
+                "truth": r["class"],
+                "flagged": bool(fl),
+                "p_missing": pm,
+                "p_extra": pe,
+                "min_limb_score": round(float(sc), 2),
+            }
+        )
+    result = {
+        "model": flag_summary("limb checker (prompt only)", truth, flagged),
+        "baseline": flag_summary("baseline: pose confidence < 0.5", truth, base),
+        "thresholds": list(model.thresholds),
+        "detail": detail,
+    }
     if out_json:
         out_json.write_text(json.dumps(result, indent=1, default=float))
         print("\nwrote", out_json)
@@ -148,17 +163,29 @@ def main(fig_dir: Path, model_path: Path, out_json: Path | None) -> None:
         pm = model["missing"].predict_proba(X)[:, 1]
         pe = model["extra"].predict_proba(X)[:, 1]
         m, e = pm.max() >= tm, pe.max() >= te
-        pred.append("missing_limb" if m and (not e or pm.max() / tm >= pe.max() / te)
-                    else "extra_limb" if e else "ok")
+        pred.append(
+            "missing_limb"
+            if m and (not e or pm.max() / tm >= pe.max() / te)
+            else "extra_limb"
+            if e
+            else "ok"
+        )
         sc = min(f["_parts"][p]["score_min"] for p in ("l_arm", "r_arm", "l_leg", "r_leg"))
         base.append("missing_limb" if sc < 0.5 else "ok")
-        info.update(pred=pred[-1], baseline=base[-1], min_limb_score=round(float(sc), 2),
-                    p_absent={p: round(float(v), 2) for p, v in zip(parts, pm, strict=True)},
-                    p_extra={p: round(float(v), 2) for p, v in zip(parts, pe, strict=True)})
+        info.update(
+            pred=pred[-1],
+            baseline=base[-1],
+            min_limb_score=round(float(sc), 2),
+            p_absent={p: round(float(v), 2) for p, v in zip(parts, pm, strict=True)},
+            p_extra={p: round(float(v), 2) for p, v in zip(parts, pe, strict=True)},
+        )
         detail.append(info)
-    result = {"checker": report("trained per-limb checker", truth, pred),
-              "baseline": report("baseline: pose confidence < 0.5 => missing_limb", truth, base),
-              "thresholds": [tm, te], "detail": detail}
+    result = {
+        "checker": report("trained per-limb checker", truth, pred),
+        "baseline": report("baseline: pose confidence < 0.5 => missing_limb", truth, base),
+        "thresholds": [tm, te],
+        "detail": detail,
+    }
     if out_json:
         out_json.write_text(json.dumps(result, indent=1, default=float))
         print("\nwrote", out_json)

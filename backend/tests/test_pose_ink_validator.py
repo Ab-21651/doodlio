@@ -25,7 +25,8 @@ def model(p_missing: float, p_extra: float) -> LimbModel:
 
     def leaf(p: float) -> Forest:
         return Forest.from_json(
-            [{"feature": [-1], "threshold": [0.0], "left": [-1], "right": [-1], "p": [p]}])
+            [{"feature": [-1], "threshold": [0.0], "left": [-1], "right": [-1], "p": [p]}]
+        )
 
     return LimbModel(names, leaf(p_missing), leaf(p_extra), (0.5, 0.5), {})
 
@@ -86,8 +87,9 @@ def test_the_bundled_model_runs_on_a_drawn_figure():
 def test_build_validator_choices(tmp_path):
     assert isinstance(build_validator(Settings(limb_model="")), PoseInkValidator)
     assert isinstance(build_validator(Settings(limb_model="off")), PassthroughValidator)
-    assert isinstance(build_validator(Settings(limb_model=str(tmp_path / "gone.json"))),
-                      PassthroughValidator)  # unreadable model: carry on without the check
+    assert isinstance(
+        build_validator(Settings(limb_model=str(tmp_path / "gone.json"))), PassthroughValidator
+    )  # unreadable model: carry on without the check
     broken = tmp_path / "broken.json"
     broken.write_text("{not json")
     assert isinstance(build_validator(Settings(limb_model=str(broken))), PassthroughValidator)

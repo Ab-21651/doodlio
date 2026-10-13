@@ -49,33 +49,43 @@ class Forest:
         for est in forest.estimators_:
             t = est.tree_
             value = t.value[:, 0, :]
-            trees.append({
-                "feature": np.where(t.children_left == LEAF, LEAF, t.feature).astype(np.int64),
-                "threshold": t.threshold.astype(np.float64),
-                "left": t.children_left.astype(np.int64),
-                "right": t.children_right.astype(np.int64),
-                "p": (value[:, 1] / value.sum(axis=1)).astype(np.float64),
-            })
+            trees.append(
+                {
+                    "feature": np.where(t.children_left == LEAF, LEAF, t.feature).astype(np.int64),
+                    "threshold": t.threshold.astype(np.float64),
+                    "left": t.children_left.astype(np.int64),
+                    "right": t.children_right.astype(np.int64),
+                    "p": (value[:, 1] / value.sum(axis=1)).astype(np.float64),
+                }
+            )
         return cls(trees)
 
     def to_json(self) -> list[dict]:
-        return [{
-            "feature": t["feature"].tolist(),
-            "threshold": [float(f"{v:.7g}") for v in t["threshold"]],
-            "left": t["left"].tolist(),
-            "right": t["right"].tolist(),
-            "p": [round(float(v), 3) for v in t["p"]],
-        } for t in self.trees]
+        return [
+            {
+                "feature": t["feature"].tolist(),
+                "threshold": [float(f"{v:.7g}") for v in t["threshold"]],
+                "left": t["left"].tolist(),
+                "right": t["right"].tolist(),
+                "p": [round(float(v), 3) for v in t["p"]],
+            }
+            for t in self.trees
+        ]
 
     @classmethod
     def from_json(cls, data: list[dict]) -> Forest:
-        return cls([{
-            "feature": np.asarray(t["feature"], dtype=np.int64),
-            "threshold": np.asarray(t["threshold"], dtype=np.float64),
-            "left": np.asarray(t["left"], dtype=np.int64),
-            "right": np.asarray(t["right"], dtype=np.int64),
-            "p": np.asarray(t["p"], dtype=np.float64),
-        } for t in data])
+        return cls(
+            [
+                {
+                    "feature": np.asarray(t["feature"], dtype=np.int64),
+                    "threshold": np.asarray(t["threshold"], dtype=np.float64),
+                    "left": np.asarray(t["left"], dtype=np.int64),
+                    "right": np.asarray(t["right"], dtype=np.int64),
+                    "p": np.asarray(t["p"], dtype=np.float64),
+                }
+                for t in data
+            ]
+        )
 
 
 @dataclass
@@ -96,13 +106,24 @@ class LimbModel:
         return pm >= self.thresholds[0] or pe >= self.thresholds[1], pm, pe
 
     def to_json(self) -> str:
-        return json.dumps({
-            "features": self.features, "thresholds": list(self.thresholds), "meta": self.meta,
-            "missing": self.missing.to_json(), "extra": self.extra.to_json(),
-        }, separators=(",", ":"))
+        return json.dumps(
+            {
+                "features": self.features,
+                "thresholds": list(self.thresholds),
+                "meta": self.meta,
+                "missing": self.missing.to_json(),
+                "extra": self.extra.to_json(),
+            },
+            separators=(",", ":"),
+        )
 
     @classmethod
     def load(cls, path: Path | str) -> LimbModel:
         d = json.loads(Path(path).read_text())
-        return cls(d["features"], Forest.from_json(d["missing"]), Forest.from_json(d["extra"]),
-                   (float(d["thresholds"][0]), float(d["thresholds"][1])), d.get("meta", {}))
+        return cls(
+            d["features"],
+            Forest.from_json(d["missing"]),
+            Forest.from_json(d["extra"]),
+            (float(d["thresholds"][0]), float(d["thresholds"][1])),
+            d.get("meta", {}),
+        )

@@ -73,45 +73,63 @@ def run(root: Path, trees: int, depth: int | None, leaf: int, write: Path | None
     truth = {r["key"]: r["cls"] for r in images}
     usable = np.array([r["parts"] is not None for r, _, _ in parts])
     train = np.array([r["split"] == "train" for r, _, _ in parts]) & usable
-    miss = np.array([int(r["cls"] == "missing_limb" and p in (r["parts"] or []))
-                     for r, p, _ in parts])
-    extra = np.array([int(r["cls"] == "extra_limb" and p in (r["parts"] or []))
-                      for r, p, _ in parts])
+    miss = np.array(
+        [int(r["cls"] == "missing_limb" and p in (r["parts"] or [])) for r, p, _ in parts]
+    )
+    extra = np.array(
+        [int(r["cls"] == "extra_limb" and p in (r["parts"] or [])) for r, p, _ in parts]
+    )
     groups = np.array([r["source"] for r, _, _ in parts])
 
     def forest() -> RandomForestClassifier:
-        return RandomForestClassifier(n_estimators=trees, max_depth=depth, min_samples_leaf=leaf,
-                                      class_weight="balanced_subsample", random_state=0, n_jobs=-1)
+        return RandomForestClassifier(
+            n_estimators=trees,
+            max_depth=depth,
+            min_samples_leaf=leaf,
+            class_weight="balanced_subsample",
+            random_state=0,
+            n_jobs=-1,
+        )
 
     tr = np.nonzero(train)[0]
     cv = GroupKFold(n_splits=5)
-    pm = cross_val_predict(forest(), x[tr], miss[tr], groups=groups[tr], cv=cv,
-                           method="predict_proba")[:, 1]
-    pe = cross_val_predict(forest(), x[tr], extra[tr], groups=groups[tr], cv=cv,
-                           method="predict_proba")[:, 1]
+    pm = cross_val_predict(
+        forest(), x[tr], miss[tr], groups=groups[tr], cv=cv, method="predict_proba"
+    )[:, 1]
+    pe = cross_val_predict(
+        forest(), x[tr], extra[tr], groups=groups[tr], cv=cv, method="predict_proba"
+    )[:, 1]
     tm, te, cv_bal = best_thresholds(truth, image_scores(parts, tr, pm, pe))
     rf_m, rf_e = forest().fit(x[tr], miss[tr]), forest().fit(x[tr], extra[tr])
     fm, fe = Forest.from_sklearn(rf_m), Forest.from_sklearn(rf_e)
-    diff = max(float(np.abs(fm.predict_proba(x) - rf_m.predict_proba(x)[:, 1]).max()),
-               float(np.abs(fe.predict_proba(x) - rf_e.predict_proba(x)[:, 1]).max()))
+    diff = max(
+        float(np.abs(fm.predict_proba(x) - rf_m.predict_proba(x)[:, 1]).max()),
+        float(np.abs(fe.predict_proba(x) - rf_e.predict_proba(x)[:, 1]).max()),
+    )
     model = LimbModel(names, fm, fe, (tm, te), {})
     size_kb = len(model.to_json()) / 1024
     te_idx = np.array([i for i, (r, _, _) in enumerate(parts) if r["split"] == "test"])
     sc = image_scores(parts, te_idx, fm.predict_proba(x[te_idx]), fe.predict_proba(x[te_idx]))
     out = {}
-    for label, sel in (("test39", lambda k: True),
-                       ("real18", lambda k: "/labelled/new" not in k)):
+    for label, sel in (("test39", lambda k: True), ("real18", lambda k: "/labelled/new" not in k)):
         s = {k: v for k, v in sc.items() if sel(k)}
         tp, fn, fp, tn = flag_metrics(truth, s, tm, te)
         out[label] = f"caught {tp}/{tp + fn}, false alarms {fp}/{fp + tn}"
-    print(f"trees={trees:3d} depth={depth} leaf={leaf}: thresholds {tm}/{te}  CV bal {cv_bal:.2f}  "
-          f"size {size_kb:6.0f} KB  numpy-vs-sklearn max diff {diff:.4f}  test39: {out['test39']}")
+    print(
+        f"trees={trees:3d} depth={depth} leaf={leaf}: thresholds {tm}/{te}  CV bal {cv_bal:.2f}  "
+        f"size {size_kb:6.0f} KB  numpy-vs-sklearn max diff {diff:.4f}  test39: {out['test39']}"
+    )
     if write:
-        model.meta = {"trained": "see docs/limb_checker_results.md", "trees": trees,
-                      "max_depth": depth, "min_samples_leaf": leaf, "cv_balanced_accuracy": cv_bal,
-                      "train_part_rows": int(train.sum()),
-                      "note": "trained on edits of Meta Amateur Drawings (CC BY-NC 4.0) and the "
-                              "team's own drawings; research use"}
+        model.meta = {
+            "trained": "see docs/limb_checker_results.md",
+            "trees": trees,
+            "max_depth": depth,
+            "min_samples_leaf": leaf,
+            "cv_balanced_accuracy": cv_bal,
+            "train_part_rows": int(train.sum()),
+            "note": "trained on edits of Meta Amateur Drawings (CC BY-NC 4.0) and the "
+            "team's own drawings; research use",
+        }
         write.write_text(model.to_json())
         print("wrote", write, f"{write.stat().st_size / 1024:.0f} KB")
 
