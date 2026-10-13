@@ -1,0 +1,237 @@
+---
+title: Doodlio ERD (crow's foot notation)
+config:
+  layout: elk
+  look: classic
+  theme: neutral
+---
+erDiagram
+    direction LR
+
+    USER {
+        uuid user_id PK
+        string display_name
+        string email UK
+        string role "child | guardian | educator"
+        date date_of_birth "optional, for age-appropriate content"
+        datetime created_at
+    }
+
+    TEMPLATE {
+        uuid template_id PK
+        string name
+        string image_url
+        string attribution "dataset credit and licence"
+    }
+
+    DRAWING {
+        uuid drawing_id PK
+        uuid user_id FK
+        uuid template_id FK "null unless started from a template"
+        string source_type "upload | photo | canvas | template"
+        string image_url
+        int width_px
+        int height_px
+        datetime created_at
+    }
+
+    FRAME_ADJUSTMENT {
+        uuid adjustment_id PK
+        uuid drawing_id FK
+        string mode "manual | auto_correct"
+        float scale
+        float translate_x
+        float translate_y
+        float rotation_deg
+        datetime created_at
+    }
+
+    SEGMENTATION {
+        uuid segmentation_id PK
+        uuid drawing_id FK
+        string mask_url
+        string cutout_url
+        string method
+        float confidence
+        datetime created_at
+    }
+
+    CHARACTER {
+        uuid character_id PK
+        uuid user_id FK
+        uuid drawing_id FK
+        string name
+        string thumbnail_url
+        string status "framed | rigged | meshed | ready"
+        datetime created_at
+    }
+
+    POSE_MODEL {
+        uuid model_id PK
+        string name "Meta drawn-humanoid | MediaPipe | CDO-POSE"
+        string purpose "drawing_pose | human_pose"
+        string version
+        string licence
+    }
+
+    SKELETON {
+        uuid skeleton_id PK
+        uuid character_id FK
+        uuid model_id FK
+        int joint_count
+        boolean user_corrected
+        datetime created_at
+    }
+
+    JOINT {
+        uuid joint_id PK
+        uuid skeleton_id FK
+        string name
+        float x
+        float y
+        float confidence
+        string status "ok | uncertain | absent | user_confirmed"
+    }
+
+    BONE {
+        uuid bone_id PK
+        uuid skeleton_id FK
+        uuid parent_joint_id FK
+        uuid child_joint_id FK
+        float rest_length
+        float rest_angle_deg
+    }
+
+    VALIDATION_REPORT {
+        uuid report_id PK
+        uuid skeleton_id FK
+        string validator
+        boolean needs_review
+        float p_missing
+        float p_extra
+        string user_action "kept | retried"
+        datetime created_at
+    }
+
+    MESH {
+        uuid mesh_id PK
+        uuid character_id FK
+        int vertex_count
+        int triangle_count
+        string mesh_file_url
+        datetime created_at
+    }
+
+    MESH_VERTEX {
+        uuid vertex_id PK
+        uuid mesh_id FK
+        float x
+        float y
+        float u
+        float v
+    }
+
+    SKIN_WEIGHT {
+        uuid weight_id PK
+        uuid vertex_id FK
+        uuid bone_id FK
+        float weight "0 to 1"
+    }
+
+    ANGLE_MAPPING {
+        uuid mapping_id PK
+        uuid joint_id FK
+        string human_landmarks "e.g. shoulder-elbow-wrist"
+        float angle_offset_deg
+        float min_angle_deg
+        float max_angle_deg
+        float smoothing
+    }
+
+    BACKGROUND {
+        uuid background_id PK
+        string name
+        string image_url
+        string source "preset | generated"
+    }
+
+    LIVE_SESSION {
+        uuid session_id PK
+        uuid user_id FK
+        uuid character_id FK
+        uuid model_id FK
+        uuid background_id FK "optional"
+        boolean camera_consent
+        float average_fps
+        datetime started_at
+        datetime ended_at
+    }
+
+    RECORDING {
+        uuid recording_id PK
+        uuid session_id FK
+        string format "gif | webm | png"
+        string file_url
+        float duration_s
+        datetime created_at
+    }
+
+    CHAT_SESSION {
+        uuid chat_id PK
+        uuid user_id FK
+        uuid character_id FK
+        uuid session_id FK "optional"
+        string safety_mode
+        datetime started_at
+    }
+
+    CHAT_MESSAGE {
+        uuid message_id PK
+        uuid chat_id FK
+        string sender "child | character"
+        string content
+        string moderation_status "allowed | blocked"
+        datetime created_at
+    }
+
+    TTS_CLIP {
+        uuid clip_id PK
+        uuid message_id FK
+        string voice
+        string audio_url
+        int duration_ms
+        string viseme_track "mouth shapes for lip-sync"
+    }
+
+    USER ||--o{ DRAWING : uploads
+    TEMPLATE |o--o{ DRAWING : "starts from"
+    DRAWING ||--o{ FRAME_ADJUSTMENT : "is framed by"
+    DRAWING ||--o| SEGMENTATION : "is cut out as"
+    DRAWING ||--o| CHARACTER : "becomes"
+    USER ||--o{ CHARACTER : owns
+
+    CHARACTER ||--o| SKELETON : "has"
+    POSE_MODEL ||--o{ SKELETON : "detects"
+    SKELETON ||--|{ JOINT : "contains"
+    SKELETON ||--|{ BONE : "is built from"
+    JOINT ||--o{ BONE : "is parent of"
+    JOINT ||--o| BONE : "is child of"
+    SKELETON ||--o{ VALIDATION_REPORT : "is checked by"
+
+    CHARACTER ||--o| MESH : "is skinned as"
+    MESH ||--|{ MESH_VERTEX : "is made of"
+    MESH_VERTEX ||--|{ SKIN_WEIGHT : "is weighted by"
+    BONE ||--o{ SKIN_WEIGHT : "influences"
+    JOINT ||--o| ANGLE_MAPPING : "is driven by"
+
+    USER ||--o{ LIVE_SESSION : starts
+    CHARACTER ||--o{ LIVE_SESSION : "performs in"
+    POSE_MODEL ||--o{ LIVE_SESSION : "tracks the body with"
+    BACKGROUND |o--o{ LIVE_SESSION : "sets the scene for"
+    LIVE_SESSION ||--o{ RECORDING : exports
+
+    USER ||--o{ CHAT_SESSION : "takes part in"
+    CHARACTER ||--o{ CHAT_SESSION : "talks in"
+    LIVE_SESSION |o--o{ CHAT_SESSION : hosts
+    CHAT_SESSION ||--o{ CHAT_MESSAGE : contains
+    CHAT_MESSAGE ||--o| TTS_CLIP : "is spoken as"

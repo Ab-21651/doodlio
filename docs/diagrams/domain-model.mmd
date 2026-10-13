@@ -1,0 +1,204 @@
+---
+title: Doodlio domain model (UML class notation)
+config:
+  layout: elk
+  look: classic
+  theme: neutral
+---
+classDiagram
+    direction LR
+
+    class User {
+        name
+        role
+    }
+    class Template {
+        name
+        attribution
+    }
+    class Drawing {
+        image
+        sourceType
+    }
+    class AlignmentCorrection {
+        scale
+        offset
+        rotation
+        mode
+    }
+    class Segmentation {
+        mask
+        cutout
+    }
+    class Character {
+        name
+        status
+    }
+    class PoseModel {
+        name
+        version
+    }
+    class DrawingPoseModel {
+        Meta drawn-humanoid model
+    }
+    class HumanPoseModel {
+        MediaPipe or CDO-POSE
+    }
+    class Skeleton {
+        jointCount
+    }
+    class Joint {
+        name
+        position
+        confidence
+        status
+    }
+    class Bone {
+        restLength
+        restAngle
+    }
+    class ValidationReport {
+        needsReview
+        userAction
+    }
+    class Mesh {
+        triangles
+    }
+    class MeshVertex {
+        position
+        uv
+    }
+    class SkinWeight {
+        weight
+    }
+    class AngleMapping {
+        humanLandmarks
+        offset
+        limits
+        smoothing
+    }
+    class LiveSession {
+        startedAt
+        averageFps
+        cameraConsent
+    }
+    class HumanPose {
+        landmarks
+        timestamp
+    }
+    class JointAngle {
+        degrees
+    }
+    class RenderedFrame {
+        image
+        timestamp
+    }
+    class Recording {
+        format
+        duration
+    }
+    class Background {
+        name
+        image
+    }
+    class PresetBackground
+    class GeneratedBackground {
+        prompt
+    }
+    class ChatSession {
+        safetyMode
+    }
+    class ChatMessage {
+        sender
+        text
+        moderation
+    }
+    class SpeechClip {
+        voice
+        audio
+        mouthShapes
+    }
+    class ProportionCorrection {
+        scaleFactors
+    }
+    class SyncRoom {
+        participants
+    }
+
+    User "1" --> "0..*" Drawing : creates
+    Template "0..1" --> "0..*" Drawing : starts
+    Drawing "1" --> "0..*" AlignmentCorrection : is aligned by
+    Drawing "1" --> "0..1" Segmentation : is cut out as
+    Drawing "1" --> "0..1" Character : becomes
+    User "1" --> "0..*" Character : owns
+
+    Character "1" *-- "0..1" Skeleton : has
+    Skeleton "1" *-- "16" Joint : contains
+    Skeleton "1" *-- "15" Bone : is built from
+    Bone "*" --> "2" Joint : connects parent and child
+    Skeleton "1" --> "0..*" ValidationReport : is checked by
+    DrawingPoseModel "1" --> "0..*" Skeleton : detects
+
+    PoseModel <|-- DrawingPoseModel
+    PoseModel <|-- HumanPoseModel
+
+    Character "1" *-- "0..1" Mesh : is skinned as
+    Mesh "1" *-- "1..*" MeshVertex : is made of
+    MeshVertex "1" --> "1..*" SkinWeight : has
+    SkinWeight "*" --> "1" Bone : follows
+    Joint "1" --> "0..1" AngleMapping : is driven by
+
+    User "1" --> "0..*" LiveSession : starts
+    LiveSession "*" --> "1" Character : animates
+    HumanPoseModel "1" --> "0..*" HumanPose : extracts
+    LiveSession "1" --> "0..*" HumanPose : captures
+    HumanPose "1" *-- "*" JointAngle : yields
+    JointAngle "*" --> "1" AngleMapping : is converted by
+    LiveSession "1" --> "0..*" RenderedFrame : produces
+    RenderedFrame "*" --> "1" Mesh : deforms
+    LiveSession "1" --> "0..*" Recording : exports
+    Recording "1" o-- "1..*" RenderedFrame : is made of
+    LiveSession "*" --> "0..1" Background : is set in
+
+    Background <|-- PresetBackground
+    Background <|-- GeneratedBackground
+
+    User "1" --> "0..*" ChatSession : takes part in
+    Character "1" --> "0..*" ChatSession : talks in
+    ChatSession "1" *-- "0..*" ChatMessage : contains
+    ChatMessage "1" --> "0..1" SpeechClip : is spoken as
+
+    Character "1" ..> "0..1" ProportionCorrection : may use
+    LiveSession "*" ..> "0..1" SyncRoom : may join
+
+    %% colour key: yellow = core, green = additional, grey dashed = future / optional
+    style User fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Drawing fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Template fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Segmentation fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Character fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PoseModel fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style DrawingPoseModel fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style HumanPoseModel fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Skeleton fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Joint fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Bone fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Mesh fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style MeshVertex fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style SkinWeight fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style AngleMapping fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style LiveSession fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style HumanPose fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style JointAngle fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style RenderedFrame fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style ValidationReport fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style AlignmentCorrection fill:#d9f4e8,stroke:#2b211c,stroke-width:2px
+    style Recording fill:#d9f4e8,stroke:#2b211c,stroke-width:2px
+    style Background fill:#d9f4e8,stroke:#2b211c,stroke-width:2px
+    style PresetBackground fill:#d9f4e8,stroke:#2b211c,stroke-width:2px
+    style ChatSession fill:#d9f4e8,stroke:#2b211c,stroke-width:2px
+    style ChatMessage fill:#d9f4e8,stroke:#2b211c,stroke-width:2px
+    style SpeechClip fill:#d9f4e8,stroke:#2b211c,stroke-width:2px
+    style GeneratedBackground fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style ProportionCorrection fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style SyncRoom fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
