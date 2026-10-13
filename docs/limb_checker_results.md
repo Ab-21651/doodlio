@@ -50,6 +50,32 @@ Hand edits: 14/16 missing, 3/5 extra. Real drawings: 8/10 ok, 3/4 missing, 0/1 e
 Selection bias: only drawings the pose model finds easy are used as sources, and Meta's pose model
 was trained on this dataset, so these sources are cleaner than a typical new drawing.
 
+## Paper test set (the team's own drawings on notebook paper, 59 figures, ONE drawer)
+
+Figures from three scanned PDFs (21 normal, 22 missing a limb, 16 extra limbs), cut with
+`scripts/paper_test.py` and scored with `scripts/eval_paper_test.py`. The v4 per-limb model was
+**not trained on any of them**. All 59 come from one person and one notebook, so the intervals only
+describe sampling noise, not variation between children.
+
+| Method | normal passed | missing caught | extra caught | any problem flagged | false alarms on normal |
+|---|---|---|---|---|---|
+| Baseline (pose confidence < 0.5) | 19/21 (0.90, CI 0.71-0.97) | 13/22 (0.59, CI 0.39-0.77) | 0/16 (CI 0.00-0.19) | 19/38 | 2/21 |
+| v4 per-limb model | 12/21 (0.57, CI 0.37-0.76) | 21/22 (0.95, CI 0.78-0.99) | 5/16 (0.31, CI 0.14-0.56) | 33/38 | 9/21 |
+
+Reading it:
+* The trained model finds almost every missing limb (21/22) and, counting "something is wrong" in
+  any form, 33 of 38 problems; the plain rule finds half. The price is false alarms on 9 of 21
+  normal drawings (the rule has 2).
+* Extra limbs are mostly reported as "missing" (7 of 16) because the pose model gets confused by
+  them (6 of 16 extra-limb drawings have a limb pose score below 0.5): the checker notices that the
+  skeleton does not fit, not which way. As a single "check this drawing" flag it works; as a
+  specific "extra limb" label it does not (5/16).
+* Normal drawings flagged (9): tiny stick figures and drawings with stubby, box-like limbs, i.e.
+  exactly where "is there a limb" is ambiguous for a person too.
+* Training data is Meta children's drawings (photos of paper); the test is small doodles on lined
+  paper with pencil and blue pen, a clear domain shift, and the result still holds up for missing
+  limbs.
+
 ## What this does and does not show
 
 * The pose model's own confidence is a useful, conservative signal: it never flagged a normal
