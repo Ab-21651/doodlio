@@ -1,35 +1,40 @@
-"""Starter characters offered when a drawing is rejected."""
+"""Starter characters: simple children's drawings to trace or use as they are.
+
+The pictures come from Meta's Amateur Drawings Dataset (CC BY-NC 4.0, non-commercial research
+use, attribution required). Each one was cropped to its figure, the paper was turned white and the
+image saved as a small 512 x 512 PNG in ``assets/templates``.
+"""
 
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
-import cv2
 from PIL import Image
 
-from .synth import Spec, render
+ASSETS = Path(__file__).resolve().parent / "assets" / "templates"
 
+# id -> display name; the id is the file name in assets/templates
 TEMPLATES = {
-    "stickster": ("Stickster", Spec("stick", 2, 2, hands=True, seed=101)),
-    "dressy": ("Dressy", Spec("dress", 2, 2, seed=202)),
-    "boxo": ("Boxo", Spec("boxy", 2, 2, seed=303)),
-    "roundy": ("Roundy", Spec("round", 2, 2, seed=404)),
+    "pip": "Pip",
+    "spike": "Spike",
+    "bluey": "Grin",
+    "dancy": "Dancy",
+    "robo": "Robo",
+    "smiley": "Sunny",
 }
+
+ATTRIBUTION = "Drawings from Meta's Amateur Drawings Dataset (CC BY-NC 4.0)."
 
 
 def listing() -> list[dict]:
-    return [
-        {"id": k, "name": n, "url": f"/api/templates/{k}.png"} for k, (n, _) in TEMPLATES.items()
-    ]
+    return [{"id": k, "name": n, "url": f"/api/templates/{k}.png"} for k, n in TEMPLATES.items()]
 
 
 def png(template_id: str, size: int = 512) -> bytes:
-    spec = TEMPLATES[template_id][1]
-    img = Image.fromarray(render(spec, 512))
-    if size != 512:
-        img = Image.fromarray(
-            cv2.resize(render(spec, 512), (size, size), interpolation=cv2.INTER_AREA)
-        )
+    path = ASSETS / f"{template_id}.png"
+    if size == 512:
+        return path.read_bytes()
     buf = io.BytesIO()
-    img.save(buf, "PNG")
+    Image.open(path).convert("RGB").resize((size, size), Image.LANCZOS).save(buf, "PNG")
     return buf.getvalue()

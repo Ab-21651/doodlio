@@ -5,14 +5,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Doodlio creator: choose your character</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<nav><div class="wrap">
-  <a class="logo" href="index.html" aria-label="Doodlio home"><span>D</span><span>o</span><span>o</span><span>d</span><span>l</span><span>i</span><span>o</span></a>
-  <div class="links"><a href="index.html#how">How it works</a><a href="index.html#safety">Safety</a></div>
-</div></nav>
+<nav id="nav"></nav>
 
 <main class="creator"><div class="wrap">
   <div class="crumbs" aria-label="Steps" id="crumbs"><span data-step="choose" class="on">1 · Choose</span><span data-step="frame">2 · Frame it</span><span data-step="skeleton">3 · Meet its skeleton</span><span data-step="mesh">4 · Mesh over body</span></div>
@@ -34,12 +31,12 @@
 
     <div class="pane" id="pane-draw" hidden>
       <div class="tools" id="tools">
-        <button class="sw on" style="background:#241b3a" data-c="#241b3a" aria-label="Black"></button>
-        <button class="sw" style="background:#ff4f9a" data-c="#ff4f9a" aria-label="Pink"></button>
-        <button class="sw" style="background:#3b82f6" data-c="#3b82f6" aria-label="Blue"></button>
-        <button class="sw" style="background:#12c2b0" data-c="#12c2b0" aria-label="Teal"></button>
-        <button class="sw" style="background:#ff8a3d" data-c="#ff8a3d" aria-label="Orange"></button>
-        <button class="sw" style="background:#8b5cf6" data-c="#8b5cf6" aria-label="Purple"></button>
+        <button class="sw on" style="background:#2b211c" data-c="#2b211c" aria-label="Black"></button>
+        <button class="sw" style="background:#f26b57" data-c="#f26b57" aria-label="Pink"></button>
+        <button class="sw" style="background:#6db6ee" data-c="#6db6ee" aria-label="Blue"></button>
+        <button class="sw" style="background:#37b985" data-c="#37b985" aria-label="Teal"></button>
+        <button class="sw" style="background:#f5a23a" data-c="#f5a23a" aria-label="Orange"></button>
+        <button class="sw" style="background:#9b8de0" data-c="#9b8de0" aria-label="Purple"></button>
         <button class="tool on" data-size="6">Pen</button><button class="tool" data-size="16">Fat pen</button><button class="tool" id="eraser">Eraser</button>
         <button class="tool" id="undo">↶ Undo</button><button class="tool" id="clear">Clear</button>
       </div>
@@ -48,7 +45,7 @@
     </div>
 
     <div class="pane" id="pane-tpl" hidden>
-      <p class="hint">Pick one to trace, or use it as is.</p>
+      <p class="hint">Real drawings by children. Trace one on the pad, or use it as it is.</p>
       <div class="gal" id="gal0"></div>
     </div>
 
@@ -132,11 +129,19 @@
           <button class="btn teal" id="mego">Build mesh</button>
         </div>
         <p class="hint" id="mestatus" role="status" aria-live="polite"></p>
+        <div class="savebox" id="savebox" hidden>
+          <label for="cname"><b>Name your character</b></label>
+          <input class="field" id="cname" maxlength="30" placeholder="Captain Noodle">
+          <div class="actions"><button class="btn mint small" id="csave" data-pop>Save to My Characters</button><a class="btn ghost small" href="characters.html" id="cgo" hidden>See My Characters</a></div>
+          <p class="hint" id="cstatus" role="status">Saved on this device only.</p>
+        </div>
         <div class="actions"><button class="btn ghost" id="startover">Start over (deletes this session)</button></div>
       </div>
     </div>
   </div>
 </div></main>
+<footer id="foot"></footer>
+<script src="js/site.js"></script>
 <script src="js/creator.js"></script>
 </body>
 </html>

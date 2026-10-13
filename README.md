@@ -211,9 +211,9 @@ Doodlio's plumbing, not Meta's model. Markers: `e2e`, `meta_render`, `needs_torc
 * Webcam control and chat are not built.
 
 ## Layout
-- `web/` landing page and the 4-step creator
+- `web/` landing page, the 4-step creator, and the My Characters and Templates pages (plain HTML/CSS/JS, no build step; `js/site.js` holds the shared nav, footer and small animations)
 - `backend/doodlio/pipeline/` the Meta-based pipeline; `api_v2.py` its HTTP layer
-- `backend/doodlio/segment.py`, `limbcheck.py`, `synth.py`, `templates.py`, `api.py`: baseline classifier, synthetic drawings, starter templates
+- `backend/doodlio/segment.py`, `limbcheck.py`, `synth.py`, `api.py`: baseline classifier, synthetic drawings; `templates.py` serves the starter drawings in `assets/templates/`
 - `docker/torchserve/`, `scripts/`: model serving and helpers
 - `backend/tests/`: unit, API, Meta-integration and Playwright tests
 
