@@ -3,14 +3,14 @@
   --coral:#f26b57;--yellow:#f8c734;--mint:#7bd9ae;--sky:#6db6ee;--lav:#9b8de0;--orange:#f5a23a;--pill:#f2e2a4;
   --found:#37b985;--warn:#f8c734;--bad:#e5484d;--checked:#6db6ee;
   --shadow:4px 4px 0 var(--ink);--shadow-lg:7px 7px 0 var(--ink);
-  --display:"Baloo 2","Trebuchet MS",ui-rounded,system-ui,sans-serif;--body:"Nunito","Segoe UI",ui-rounded,system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#1f1916;--paper:#2a2420;--card:#2d2622;--ink:#f6efe4;--muted:#c3b7a8;--line:#f6efe433;--pill:#5a4c22}
-  .btn,.panel,.card,.step,.chip{--ink-fixed:#2b211c}.btn.yellow,.btn.coral,.btn.mint,.btn.sky{color:#2b211c}}
+  color-scheme:light;--display:"Baloo 2","Trebuchet MS",ui-rounded,system-ui,sans-serif;--body:"Nunito","Segoe UI",ui-rounded,system-ui,sans-serif}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;font-family:var(--body);font-weight:600;background:var(--bg);color:var(--ink);line-height:1.55;overflow-x:hidden;
-  background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1px);background-size:22px 22px;animation:pagein .45s ease both}
+  background-image:radial-gradient(color-mix(in srgb,var(--ink) 9%,transparent) 1px,transparent 1px);background-size:22px 22px;animation:fadein .45s ease both}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+/* (a transform animation on <body> would turn it into the containing block of every position:fixed element) */
 @keyframes pagein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 h1,h2,h3,h4{font-family:var(--display);line-height:1.08;margin:0 0 .5em;letter-spacing:-.015em}
 a{color:inherit}
@@ -119,11 +119,11 @@ section .lead{text-align:center;color:var(--muted);max-width:40em;margin:0 auto 
 .card{padding:26px;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}.card:hover{transform:translateY(-5px) rotate(.8deg)}
 .card .emoji{font-size:2.5rem;display:inline-block;transition:transform .3s}.card:hover .emoji{transform:rotate(-12deg) scale(1.2)}
 .card h3{font-size:1.35rem}.card p{margin:0;color:var(--muted)}
-.hood{background:#2b211c;color:#fbf7ec}
-.hood h2,.hood p{color:#fbf7ec}
+.hood{background:linear-gradient(135deg,color-mix(in srgb,var(--sky) 28%,var(--bg)),color-mix(in srgb,var(--lav) 24%,var(--bg)));border-block:3px solid var(--ink)}
+.hood h2,.hood p{color:var(--ink)}
 .hood .pipeline{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:26px;font:800 1rem var(--display)}
-.hood .pipeline span{background:#fbf7ec;color:#2b211c;border-radius:999px;padding:.4em 1.1em}
-.hood .pipeline i{align-self:center;font-style:normal;color:var(--yellow)}
+.hood .pipeline span{background:var(--card);color:#2b211c;border:2.5px solid var(--ink);box-shadow:2px 3px 0 var(--ink);border-radius:999px;padding:.35em 1.1em}
+.hood .pipeline i{align-self:center;font-style:normal;color:var(--coral);font-weight:800}
 .safe .box{background:var(--card);border:3px dashed var(--mint);border-radius:28px;padding:26px;max-width:740px;margin:auto}
 .safe li{margin:.7em 0}.safe small{color:var(--muted)}
 .final{text-align:center;background:var(--coral);color:#fff}
@@ -217,3 +217,12 @@ canvas#pad{width:100%;max-width:640px;aspect-ratio:1;background:#fffdf6;border:4
 .d.absent,.jt.absent{background:var(--bad);fill:var(--bad)}.d.user_confirmed,.jt.user_confirmed{background:var(--checked);fill:var(--checked)}
 .savebox{border:3px dashed var(--mint);border-radius:20px;padding:14px;margin-top:6px;animation:pagein .4s both}
 .savebox[hidden]{display:none}
+
+/* fidget spinner shown only when the server takes more than a moment */
+#fidget{position:fixed;right:20px;bottom:76px;z-index:59;width:190px;background:var(--card);border:3px solid var(--ink);border-radius:24px;box-shadow:var(--shadow);padding:10px 12px 12px;text-align:center;transform:translateY(30px) scale(.9);opacity:0;pointer-events:none;transition:transform .35s cubic-bezier(.34,1.56,.64,1),opacity .25s}
+#fidget.on{transform:none;opacity:1;pointer-events:auto}
+#fidget b{display:block;font:800 1rem var(--display);line-height:1.1}
+#fidget small{display:block;color:var(--muted);font-weight:700;margin-top:2px}
+#fidget svg{width:130px;height:130px;touch-action:none;cursor:grab;display:block;margin:4px auto 0;border-radius:50%;outline-offset:2px}
+#fidget svg:active{cursor:grabbing}
+@media(max-width:560px){#fidget{width:150px;right:10px;bottom:70px}#fidget svg{width:100px;height:100px}}
