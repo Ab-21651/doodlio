@@ -55,7 +55,11 @@ ROOT = {"l_arm": LSHO, "r_arm": RSHO, "l_leg": LHIP, "r_leg": RHIP}
 
 def to_frame(path: Path) -> np.ndarray:
     """Crop to the ink, pad to a square in the paper colour, resize to FRAME x FRAME."""
-    img = Image.open(path).convert("RGB")
+    img = Image.open(path)
+    if img.mode in ("RGBA", "LA", "P"):  # transparent PNGs: paper is white, not black
+        img = img.convert("RGBA")
+        img = Image.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, 255)), img)
+    img = img.convert("RGB")
     scale = 1200 / max(img.size)
     if scale < 1:
         img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
