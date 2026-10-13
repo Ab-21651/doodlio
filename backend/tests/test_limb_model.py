@@ -11,10 +11,17 @@ from doodlio.pipeline.pose_ink_validator import BUNDLED_MODEL
 
 def toy_forest(p: float) -> Forest:
     """One tree, split on feature 0 at 0.5: left leaf P=p, right leaf P=1-p."""
-    return Forest.from_json([{
-        "feature": [0, -1, -1], "threshold": [0.5, 0.0, 0.0], "left": [1, -1, -1],
-        "right": [2, -1, -1], "p": [0.5, p, 1 - p],
-    }])
+    return Forest.from_json(
+        [
+            {
+                "feature": [0, -1, -1],
+                "threshold": [0.5, 0.0, 0.0],
+                "left": [1, -1, -1],
+                "right": [2, -1, -1],
+                "p": [0.5, p, 1 - p],
+            }
+        ]
+    )
 
 
 def test_forest_follows_the_splits():
@@ -37,7 +44,8 @@ def test_needs_review_uses_either_threshold():
     assert LimbModel(["a"], toy_forest(0.9), toy_forest(0.1), (0.5, 0.5), {}).needs_review(parts)[0]
     assert LimbModel(["a"], toy_forest(0.1), toy_forest(0.9), (0.5, 0.5), {}).needs_review(parts)[0]
     assert not LimbModel(["a"], toy_forest(0.1), toy_forest(0.1), (0.5, 0.5), {}).needs_review(
-        parts)[0]
+        parts
+    )[0]
 
 
 def test_numpy_forest_matches_scikit_learn():
