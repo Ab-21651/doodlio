@@ -139,7 +139,8 @@ class PipelineService:
         n = self.settings.frame_size
         sk = Skeleton.from_keypoints(est.keypoints, est.scores, n, n)
         notes = sk.clamp_inside()
-        ctx = ValidationContext(rgb, mask, sk, n, fj["transform"])
+        keypoints = np.column_stack([est.keypoints, est.scores]) if est.scores is not None else None
+        ctx = ValidationContext(rgb, mask, sk, n, fj["transform"], keypoints=keypoints)
         vreport = self.validator.validate(ctx)
         sk = apply_report(sk, vreport)
         Image.fromarray(mask, "L").save(d / "mask.png")
@@ -304,4 +305,4 @@ class PipelineService:
 
     def health(self) -> dict:
         return {"pose": self.pose.health(), "renderer": self.runner.status(),
-                "mesher": self.mesher.status()}  # fmt: skip
+                "mesher": self.mesher.status(), "validator": self.validator.name}  # fmt: skip

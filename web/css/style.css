@@ -131,6 +131,8 @@ canvas#pad{width:100%;max-width:640px;aspect-ratio:1;background:#fffdf6;border:4
 .fctl select{font:700 1rem inherit;font-family:inherit;padding:.4em .7em;border:3px solid var(--ink);border-radius:14px;background:var(--card);color:var(--ink)}
 .fwarn{min-height:1.5em;font-weight:700;color:var(--pink)}
 .fwarn:empty{display:none}
+.review{border:3px solid var(--yellow);border-radius:16px;background:var(--card);color:var(--ink);padding:.6rem 1rem;margin:.6rem 0}
+.review p{margin:.2rem 0 .6rem;font-weight:700}
 .legend{list-style:none;display:flex;flex-wrap:wrap;gap:12px;padding:0;margin:0;font-weight:700}
 .legend .d{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:6px;border:2px solid #fff;box-shadow:0 0 0 2px var(--ink)}
 .d.ok,.jt.ok{background:#ff4f9a;fill:#ff4f9a}.d.uncertain,.jt.uncertain{background:#ffc800;fill:#ffc800}
