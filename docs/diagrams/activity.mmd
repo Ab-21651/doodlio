@@ -1,0 +1,94 @@
+---
+title: Doodlio activity diagram (end to end)
+config:
+  layout: elk
+  look: classic
+  theme: neutral
+  flowchart:
+    curve: linear
+---
+flowchart TB
+    S@{ shape: sm-circ, label: "Start" }
+    E@{ shape: fr-circ, label: "End" }
+
+    subgraph P1 ["Phase 1 - choose and frame the drawing"]
+        direction TB
+        A1("Child: draw, upload, photograph, or pick a template")
+        B1("System: create a session and build the working image")
+        A2("Child: move and resize the drawing in the frame")
+        B2("System: render the framed image and check the frame")
+        D1{"Frame is valid?"}
+    end
+
+    subgraph P2 ["Phase 2 - find and check the skeleton"]
+        direction TB
+        B3("System: segment the character from the background")
+        B4("System: detect keypoints with the Meta pose model")
+        D2{"Exactly one skeleton found?"}
+        M1("Child: read the message and choose another picture")
+        B5("System: build the 16-joint skeleton and bone hierarchy")
+        B6("System: check for a missing or extra limb")
+        D3{"Limb check asks for a review?"}
+        A4("Child: read the prompt, take another look")
+        D4{"Child keeps this picture?"}
+        A5("Child: drag wrong joints")
+        D5{"Skeleton looks right?"}
+    end
+
+    subgraph P3 ["Phase 3 - mesh and character"]
+        direction TB
+        B7("System: build the 2D triangle mesh and bind it to the bones")
+        A7("Child: save the character")
+    end
+
+    subgraph P4 ["Phase 4 - live control (planned)"]
+        direction TB
+        A8("Child: turn the camera on")
+        C1("System: capture a webcam frame")
+        C2("System: extract human pose landmarks")
+        D6{"Landmarks found?"}
+        C0("System: keep the last pose")
+        C3("System: convert landmarks to joint angles")
+        C4("System: smooth angles, apply by forward kinematics")
+        C5("System: re-deform the mesh and render the frame")
+        F1@{ shape: fork, label: "Fork" }
+        C6("Show the frame to the child")
+        C7("Speak the reply with lip-sync, if chat is on")
+        C8("Add the frame to the recording, if recording")
+        J1@{ shape: fork, label: "Join" }
+        D9{"Child stopped?"}
+        A9("Child: turn the camera off")
+        D10{"Export the recording?"}
+        C9("System: export GIF, WebM, or PNG")
+    end
+
+    S --> A1 --> B1 --> A2 --> B2 --> D1
+    D1 -- "no" --> A2
+    D1 -- "yes" --> B3 --> B4 --> D2
+    D2 -- "no" --> M1 --> A1
+    D2 -- "yes" --> B5 --> B6 --> D3
+    D3 -- "yes" --> A4 --> D4
+    D4 -- "no" --> M1
+    D4 -- "yes" --> A5
+    D3 -- "no" --> A5
+    A5 --> D5
+    D5 -- "no" --> A5
+    D5 -- "yes" --> B7 --> A7 --> A8
+
+    A8 --> C1 --> C2 --> D6
+    D6 -- "no" --> C0 --> C5
+    D6 -- "yes" --> C3 --> C4 --> C5
+    C5 --> F1
+    F1 --> C6 --> J1
+    F1 --> C7 --> J1
+    F1 --> C8 --> J1
+    J1 --> D9
+    D9 -- "no, next frame" --> C1
+    D9 -- "yes" --> A9 --> D10
+    D10 -- "yes" --> C9 --> E
+    D10 -- "no" --> E
+
+    classDef planned fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5,color:#444444
+    classDef done fill:#fff3d6,stroke:#2b211c,stroke-width:2px,color:#2b211c
+    class A1,A2,A4,A5,A7,B1,B2,B3,B4,B5,B6,B7,M1 done
+    class A8,A9,C0,C1,C2,C3,C4,C5,C6,C7,C8,C9 planned
