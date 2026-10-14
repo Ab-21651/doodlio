@@ -1,0 +1,41 @@
+---
+title: Doodlio DFD Level 0 (context diagram)
+config:
+  layout: elk
+  look: classic
+  theme: neutral
+  flowchart:
+    curve: linear
+---
+flowchart LR
+    CH["Child (user)"]
+    CAM["Webcam"]
+    POSE["Meta Pose Model<br/>(TorchServe)"]
+    AD["Meta AnimatedDrawings<br/>(mesh builder)"]
+    LLM["LLM service"]
+    TTS["Text-to-speech service"]
+
+    SYS(("0<br/>Doodlio<br/>system"))
+
+    CH -- "drawing or photo, template choice, frame moves,<br/>joint fixes, camera consent, background choice,<br/>chat messages, recording commands" --> SYS
+    SYS -- "frame report, skeleton preview, limb prompt,<br/>mesh preview, live animated character,<br/>chat reply and speech, exported recording" --> CH
+
+    CAM -- "video frames of the child's body" --> SYS
+    SYS -- "camera access request" --> CAM
+
+    SYS -- "framed drawing (PNG)" --> POSE
+    POSE -- "keypoints and scores" --> SYS
+
+    SYS -- "drawing bundle<br/>(texture, skeleton)" --> AD
+    AD -- "mesh, triangles,<br/>bone binding" --> SYS
+
+    SYS -- "moderated child message" --> LLM
+    LLM -- "reply text" --> SYS
+
+    SYS -- "reply text" --> TTS
+    TTS -- "audio and<br/>mouth shapes" --> SYS
+
+    classDef entity fill:#ffffff,stroke:#2b211c,stroke-width:2px,color:#2b211c
+    classDef process fill:#fff3d6,stroke:#2b211c,stroke-width:3px,color:#2b211c
+    class CH,CAM,POSE,AD,LLM,TTS entity
+    class SYS process
