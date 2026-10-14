@@ -1,0 +1,117 @@
+---
+title: Doodlio DFD Level 1
+config:
+  layout: elk
+  look: classic
+  theme: neutral
+  flowchart:
+    curve: linear
+---
+flowchart TB
+    %% External entities
+    CH1["Child (user)*"]
+    CH2["Child (user)*"]
+    CH3["Child (user)*"]
+    CAM["Webcam"]
+    POSE["Meta Pose Model<br/>(TorchServe)"]
+    AD["Meta AnimatedDrawings<br/>(mesh builder)"]
+    LLM["LLM service"]
+    TTS["Text-to-speech service"]
+
+    %% * the same external entity drawn three times so the flow lines do not all meet in one box
+
+    %% Processes
+    P1("1.0 Prepare drawing")
+    P2("2.0 Detect skeleton")
+    P3("3.0 Validate and correct skeleton")
+    P4("4.0 Build mesh and skin weights")
+    P5("5.0 Capture pose and compute joint angles")
+    P6("6.0 Retarget and render character")
+    P7("7.0 Chat and speech")
+    P8("8.0 Record and export")
+    P9("9.0 Manage characters and backgrounds")
+
+    %% Data stores
+    D1@{ shape: h-cyl, label: "D1 Session files" }
+    D2@{ shape: h-cyl, label: "D2 Skeletons and reports" }
+    D3@{ shape: h-cyl, label: "D3 Meshes and skin weights" }
+    D4@{ shape: h-cyl, label: "D4 Character library" }
+    D5@{ shape: h-cyl, label: "D5 Angle mappings" }
+    D6@{ shape: h-cyl, label: "D6 Background library" }
+    D7@{ shape: h-cyl, label: "D7 Recordings" }
+    D8@{ shape: h-cyl, label: "D8 Chat history" }
+
+    %% 1.0 Prepare drawing
+    CH1 -- "drawing or photo,<br/>template choice,<br/>frame moves" --> P1
+    P1 -- "frame report" --> CH1
+    P1 -- "working and<br/>framed images" --> D1
+
+    %% 2.0 Detect skeleton
+    D1 -- "framed image" --> P2
+    P2 -- "framed drawing (PNG)" --> POSE
+    POSE -- "keypoints and scores" --> P2
+    P2 -- "16-joint skeleton,<br/>bone hierarchy,<br/>character mask" --> D2
+
+    %% 3.0 Validate and correct skeleton
+    D2 -- "skeleton and mask" --> P3
+    P3 -- "skeleton preview,<br/>limb prompt" --> CH1
+    CH1 -- "joint fixes,<br/>keep or retry,<br/>confirmation" --> P3
+    P3 -- "confirmed skeleton,<br/>validation report" --> D2
+
+    %% 4.0 Build mesh
+    D2 -- "confirmed skeleton" --> P4
+    D1 -- "framed image<br/>(texture)" --> P4
+    P4 -- "drawing bundle" --> AD
+    AD -- "mesh, triangles,<br/>bone binding" --> P4
+    P4 -- "mesh and<br/>skin weights" --> D3
+    P4 -- "mesh preview" --> CH1
+
+    %% 9.0 Manage characters and backgrounds
+    CH2 -- "character name,<br/>save, rename, delete,<br/>background choice" --> P9
+    P9 -- "character list,<br/>background list" --> CH2
+    P9 -- "character record" --> D4
+    D4 -- "saved characters" --> P9
+    D6 -- "background images" --> P9
+    D3 -- "mesh reference" --> P9
+
+    %% 5.0 Capture pose and compute joint angles
+    CH2 -- "camera consent,<br/>start and stop" --> P5
+    CAM -- "video frames" --> P5
+    P5 -- "camera access request" --> CAM
+    D5 -- "offsets, limits,<br/>smoothing" --> P5
+    P5 -- "joint angles,<br/>tracking confidence" --> P6
+
+    %% 6.0 Retarget and render
+    D2 -- "rest skeleton" --> P6
+    D3 -- "mesh and<br/>skin weights" --> P6
+    P9 -- "chosen background" --> P6
+    P7 -- "mouth shapes" --> P6
+    P6 -- "live animated<br/>character" --> CH2
+    P6 -- "rendered frames" --> P8
+
+    %% 7.0 Chat and speech
+    CH3 -- "chat message" --> P7
+    P7 -- "moderated message" --> LLM
+    LLM -- "reply text" --> P7
+    P7 -- "reply text" --> TTS
+    TTS -- "audio and<br/>mouth shapes" --> P7
+    P7 -- "reply text<br/>and speech" --> CH3
+    P7 -- "messages" --> D8
+    D8 -- "earlier messages" --> P7
+
+    %% 8.0 Record and export
+    CH3 -- "start, stop,<br/>format choice" --> P8
+    P8 -- "video or image" --> D7
+    D7 -- "recorded frames" --> P8
+    P8 -- "exported GIF,<br/>WebM, or PNG" --> CH3
+
+    classDef entity fill:#ffffff,stroke:#2b211c,stroke-width:2px,color:#2b211c
+    classDef done fill:#fff3d6,stroke:#2b211c,stroke-width:2px,color:#2b211c
+    classDef planned fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5,color:#444444
+    classDef storeDone fill:#e9f6ff,stroke:#2b211c,stroke-width:2px,color:#2b211c
+    classDef storePlanned fill:#f4f4f4,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5,color:#444444
+    class CH1,CH2,CH3,CAM,POSE,AD,LLM,TTS entity
+    class P1,P2,P3,P4,P9 done
+    class P5,P6,P7,P8 planned
+    class D1,D2,D3,D4 storeDone
+    class D5,D6,D7,D8 storePlanned
