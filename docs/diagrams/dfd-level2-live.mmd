@@ -1,0 +1,60 @@
+---
+title: Doodlio DFD Level 2 (processes 5.0 and 6.0, live control)
+config:
+  layout: elk
+  look: classic
+  theme: neutral
+  flowchart:
+    curve: linear
+---
+flowchart TB
+    %% External entities and neighbouring processes
+    CH["Child (user)"]
+    CAM["Webcam"]
+    P7("7.0 Chat and speech")
+    P8("8.0 Record and export")
+
+    %% Data stores
+    D2@{ shape: h-cyl, label: "D2 Skeletons and reports" }
+    D3@{ shape: h-cyl, label: "D3 Meshes and skin weights" }
+    D5@{ shape: h-cyl, label: "D5 Angle mappings" }
+    D6@{ shape: h-cyl, label: "D6 Background library" }
+
+    %% Process 5.0 expanded
+    P51("5.1 Open camera and capture frame")
+    P52("5.2 Extract human pose landmarks")
+    P53("5.3 Convert landmarks to joint angles")
+
+    %% Process 6.0 expanded
+    P61("6.1 Smooth and limit angles")
+    P62("6.2 Apply angles by forward kinematics")
+    P63("6.3 Deform mesh with skin weights")
+    P64("6.4 Render frame on background")
+
+    CH -- "camera consent,<br/>start and stop" --> P51
+    P51 -- "camera-on indicator" --> CH
+    P51 -- "camera access request" --> CAM
+    CAM -- "video frames" --> P51
+    P51 -- "video frame" --> P52
+    P52 -- "body landmarks,<br/>confidence" --> P53
+    D5 -- "offsets and limits" --> P53
+    P53 -- "joint angles" --> P61
+    P52 -- "tracking confidence" --> P61
+    P61 -- "stable joint angles<br/>(last pose if tracking is lost)" --> P62
+    D2 -- "rest skeleton" --> P62
+    P62 -- "posed skeleton" --> P63
+    D3 -- "mesh and skin weights" --> P63
+    P63 -- "deformed vertices" --> P64
+    D6 -- "chosen background" --> P64
+    P7 -- "mouth shapes" --> P64
+    P64 -- "live animated character" --> CH
+    P64 -- "rendered frames" --> P8
+
+    classDef entity fill:#ffffff,stroke:#2b211c,stroke-width:2px,color:#2b211c
+    classDef planned fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5,color:#444444
+    classDef storeDone fill:#e9f6ff,stroke:#2b211c,stroke-width:2px,color:#2b211c
+    classDef storePlanned fill:#f4f4f4,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5,color:#444444
+    class CH,CAM entity
+    class P51,P52,P53,P61,P62,P63,P64,P7,P8 planned
+    class D2,D3 storeDone
+    class D5,D6 storePlanned
