@@ -1,0 +1,144 @@
+---
+title: Doodlio sequence diagram (end to end)
+---
+sequenceDiagram
+    autonumber
+
+    actor C as Child
+    box rgb(255,243,214) Browser
+        participant W as Web App
+        participant Cam as Webcam
+        participant MP as Human Pose Extractor (MediaPipe)
+        participant RR as Retargeter and Renderer
+    end
+    box rgb(217,244,232) Backend
+        participant A as API (FastAPI)
+        participant S as PipelineService
+        participant D as SessionStore
+        participant V as LimbValidator
+    end
+    box rgb(232,236,255) External models and services
+        participant G as Segmenter (Meta)
+        participant P as Pose Model (TorchServe)
+        participant M as MeshRunner (Meta AnimatedDrawings)
+        participant L as LLM and TTS Service
+    end
+
+    Note over C,L: Phase 1 - choose and frame the drawing (implemented)
+    C->>W: Upload, photograph, draw, or pick a template
+    W->>A: POST /sessions (image)
+    A->>S: create_session(data)
+    S->>D: create()
+    D-->>S: session id and folder
+    S->>S: ingest(): check type and size, build working image
+    S-->>A: session and default frame transform
+    A-->>W: 200 OK
+    loop Child moves or resizes the drawing
+        C->>W: Drag or zoom
+        W->>A: PUT /sessions/{id}/frame (transform)
+        A->>S: set_frame(id, transform)
+        S->>S: render framed image, inspect_frame()
+        S-->>W: frame report (warnings, can_continue)
+    end
+
+    Note over C,L: Phase 2 - find the skeleton (implemented)
+    C->>W: Press Continue
+    W->>A: POST /sessions/{id}/process
+    A->>S: process(id)
+    S->>G: segment(framed image)
+    G-->>S: character mask
+    S->>P: POST /predictions (framed PNG)
+    P-->>S: 17 keypoints with scores
+    alt no skeleton, or more than one skeleton
+        S-->>A: PoseServiceError
+        A-->>W: 422 plain-language message
+        W-->>C: Show message and suggest another picture
+    else one skeleton found
+        S->>S: Skeleton.from_keypoints() (16 joints, 15 bones)
+        S->>V: validate(mask, keypoints, skeleton)
+        V-->>S: ValidationReport (needs_review, joint statuses)
+        S->>D: save skeleton and validation report
+        S-->>A: skeleton state
+        A-->>W: 200 OK
+    end
+    opt needs_review is true
+        W-->>C: Take another look at your picture (no reason given)
+        alt Child presses Try another picture
+            C->>W: Try another picture
+            W->>A: DELETE /sessions/{id}
+            A->>S: delete(id)
+            S->>D: delete(id)
+        else Child presses It looks fine to me
+            C->>W: It looks fine to me
+        end
+    end
+
+    Note over C,L: Phase 3 - correct and confirm the skeleton (implemented)
+    loop Child drags a joint that is in the wrong place
+        C->>W: Drag joint dot
+        W->>A: PUT /sessions/{id}/skeleton (moves)
+        A->>S: update_skeleton(moves)
+        S->>S: Skeleton.move(), mark joint user_confirmed
+        S-->>W: updated skeleton and blockers
+    end
+    C->>W: Press Looks right
+    W->>A: PUT /sessions/{id}/skeleton (confirm_all)
+    A->>S: update_skeleton(confirm_all)
+    S-->>W: confirmed skeleton
+
+    Note over C,L: Phase 4 - build the mesh and bind it to the bones (implemented)
+    C->>W: Press Build mesh
+    W->>A: POST /sessions/{id}/mesh
+    A->>S: start_mesh(id)
+    A-->>W: 202 Accepted
+    S->>M: build(bundle) in a background process
+    loop until status is done
+        W->>A: GET /sessions/{id}/mesh
+        A-->>W: status running
+    end
+    M-->>S: Mesh (vertices, triangles, bone binding)
+    S->>D: save mesh and overlay images
+    W->>A: GET /sessions/{id}/mesh
+    A-->>W: status done, summary, overlay images
+    W-->>C: Show mesh and bone binding
+    C->>W: Save to My Characters
+    W->>W: store thumbnail in this browser (localStorage)
+
+    rect rgb(238,238,238)
+        Note over C,L: Phase 5 - live control with the webcam (planned, FYP-2)
+        C->>W: Turn camera on (consent)
+        W->>Cam: getUserMedia()
+        Cam-->>W: camera stream and on-screen indicator
+        loop every frame, target 20 fps or more
+            Cam->>MP: video frame
+            alt landmarks lost or low confidence
+                MP-->>RR: no pose, keep the last pose
+            else landmarks found
+                MP->>RR: body landmarks
+                RR->>RR: convert landmarks to joint angles (independent of body proportions)
+                RR->>RR: smooth angles and apply them by forward kinematics
+            end
+            RR->>RR: re-deform the mesh with the skin weights
+            RR-->>W: rendered frame on the chosen background
+            W-->>C: The drawing moves like the child
+        end
+    end
+
+    rect rgb(238,238,238)
+        Note over C,L: Phase 6 - additional features (planned)
+        opt Chat with the character
+            C->>W: Type a message
+            W->>L: message
+            L->>L: moderate for child safety, generate reply
+            L-->>W: reply text, audio, and mouth shapes
+            W->>RR: lip-sync the character
+        end
+        opt Record and export
+            C->>W: Start recording
+            W->>W: collect rendered frames only
+            C->>W: Stop recording
+            W-->>C: Download GIF, WebM, or PNG
+        end
+        C->>W: Turn camera off
+        W->>Cam: stop all tracks (no camera frames are stored)
+    end

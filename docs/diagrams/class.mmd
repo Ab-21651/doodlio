@@ -1,0 +1,371 @@
+---
+title: Doodlio class diagram (design level)
+config:
+  layout: elk
+  look: classic
+  theme: neutral
+---
+classDiagram
+    direction TB
+
+    namespace WebApp {
+        class CreatorPage {
+            -session Session
+            +chooseDrawing(file)
+            +moveFrame(transform)
+            +confirmSkeleton()
+            +buildMesh()
+            +saveCharacter(name)
+        }
+        class CharacterLibrary {
+            -items Character[]
+            +add(character) Character
+            +rename(id, name)
+            +remove(id)
+        }
+        class LiveController {
+            -running boolean
+            +start()
+            +stop()
+            +onFrame(frame)
+        }
+        class WebcamCapture {
+            -stream MediaStream
+            +open() boolean
+            +nextFrame() Frame
+            +close()
+        }
+        class Recorder {
+            -frames Frame[]
+            +start()
+            +stop()
+            +export(format) File
+        }
+    }
+
+    namespace Api {
+        class PipelineRouter {
+            +createSession(file)
+            +putFrame(sid, transform)
+            +process(sid)
+            +getSkeleton(sid)
+            +putSkeleton(sid, moves, confirmAll)
+            +startMesh(sid)
+            +getMesh(sid)
+            +deleteSession(sid)
+        }
+    }
+
+    namespace Pipeline {
+        class PipelineService {
+            -settings Settings
+            -store SessionStore
+            -pose PoseEstimator
+            -validator LimbValidator
+            -mesher MeshRunner
+            +createSession(data) dict
+            +setFrame(sid, transform) dict
+            +process(sid) dict
+            +skeletonState(sid) dict
+            +updateSkeleton(sid, moves, confirmAll) dict
+            +startMesh(sid) dict
+            +meshState(sid) dict
+            +delete(sid)
+            +health() dict
+        }
+        class Settings {
+            +frameSize int
+            +sessionTtlSeconds int
+            +torchserveUrl string
+            +limbModel string
+            +fromEnv() Settings
+        }
+        class SessionStore {
+            +create() Session
+            +path(sid) Path
+            +delete(sid)
+            +purgeExpired() int
+        }
+        class FrameTransform {
+            +scale float
+            +tx float
+            +ty float
+        }
+        class FrameReport {
+            +warnings string[]
+            +canContinue boolean
+        }
+        class Segmenter {
+            +segment(image) Mask
+        }
+    }
+
+    namespace PoseDetection {
+        class PoseEstimator {
+            <<interface>>
+            +estimate(png) PoseResult
+            +health() dict
+        }
+        class TorchServePoseEstimator {
+            -baseUrl string
+            -model string
+            +estimate(png) PoseResult
+            +health() dict
+        }
+        class PoseResult {
+            +keypoints float[]
+            +scores float[]
+        }
+        class HumanPoseExtractor {
+            <<interface>>
+            +extract(frame) HumanPose
+        }
+        class MediaPipeExtractor {
+            +extract(frame) HumanPose
+        }
+        class CdoPoseExtractor {
+            +extract(frame) HumanPose
+        }
+        class HumanPose {
+            +landmarks Landmark[]
+            +confidence float
+        }
+    }
+
+    namespace Rigging {
+        class Skeleton {
+            -joints Joint[]
+            +joint(name) Joint
+            +bones() Bone[]
+            +move(name, x, y)
+            +clampInside() string[]
+            +toDict() dict
+            +fromKeypoints(poseResult) Skeleton
+        }
+        class Joint {
+            +name string
+            +x float
+            +y float
+            +confidence float
+            +status JointStatus
+        }
+        class JointStatus {
+            <<enumeration>>
+            ok
+            uncertain
+            absent
+            userConfirmed
+        }
+        class Bone {
+            +parent Joint
+            +child Joint
+            +restLength float
+            +restAngle float
+        }
+        class Mesh {
+            +vertices Vertex[]
+            +triangles Triangle[]
+            +skinWeights SkinWeight[]
+            +summary() dict
+        }
+        class MeshRunner {
+            +build(bundleDir, outJson) Mesh
+            +status() dict
+        }
+    }
+
+    namespace Validation {
+        class LimbValidator {
+            <<interface>>
+            +validate(context) ValidationReport
+        }
+        class PassthroughValidator {
+            +validate(context) ValidationReport
+        }
+        class PoseInkValidator {
+            -model LimbModel
+            +validate(context) ValidationReport
+        }
+        class LimbModel {
+            -missing Forest
+            -extra Forest
+            -thresholds float[]
+            +needsReview(parts) boolean
+            +score(parts) float[]
+            +load(path) LimbModel
+        }
+        class Forest {
+            -trees Tree[]
+            +predictProba(x) float[]
+        }
+        class ValidationContext {
+            +image Image
+            +mask Mask
+            +keypoints float[]
+            +skeleton Skeleton
+        }
+        class ValidationReport {
+            +validated boolean
+            +needsReview boolean
+            +jointAssessments JointAssessment[]
+        }
+    }
+
+    namespace Retargeting {
+        class AngleCalculator {
+            +toJointAngles(humanPose) JointAngle[]
+        }
+        class Retargeter {
+            -mappings AngleMapping[]
+            -smoothing float
+            +apply(angles, skeleton) Skeleton
+        }
+        class AngleMapping {
+            +joint Joint
+            +humanLandmarks string[]
+            +offset float
+            +minAngle float
+            +maxAngle float
+        }
+        class MeshDeformer {
+            +deform(mesh, skeleton) Mesh
+        }
+        class LiveRenderer {
+            +draw(mesh, background) Frame
+        }
+    }
+
+    namespace Extras {
+        class ChatService {
+            +reply(message) ChatMessage
+        }
+        class ModerationFilter {
+            +check(text) boolean
+        }
+        class TtsService {
+            +speak(text) SpeechClip
+        }
+        class BackgroundLibrary {
+            +list() Background[]
+            +get(id) Background
+        }
+        class AlignmentCorrector {
+            +correct(drawing) FrameTransform
+        }
+    }
+
+    namespace Errors {
+        class PipelineError {
+            +message string
+        }
+        class PoseServiceError
+        class PoseServiceUnavailable
+        class NoSkeletonDetected
+        class MeshFailed
+    }
+
+    CreatorPage ..> PipelineRouter : calls
+    CreatorPage --> CharacterLibrary : saves to
+    CreatorPage --> LiveController : starts
+    PipelineRouter --> PipelineService : delegates to
+
+    PipelineService *-- SessionStore
+    PipelineService *-- Settings
+    PipelineService o-- PoseEstimator
+    PipelineService o-- LimbValidator
+    PipelineService o-- MeshRunner
+    PipelineService ..> Segmenter : uses
+    PipelineService ..> FrameTransform : uses
+    PipelineService ..> FrameReport : returns
+
+    PoseEstimator <|.. TorchServePoseEstimator
+    TorchServePoseEstimator ..> PoseResult : returns
+
+    Skeleton "1" *-- "16" Joint : contains
+    Skeleton "1" *-- "15" Bone : contains
+    Bone "*" --> "2" Joint : connects
+    Joint --> JointStatus : status
+
+    LimbValidator <|.. PassthroughValidator
+    LimbValidator <|.. PoseInkValidator
+    PoseInkValidator --> LimbModel : scores with
+    LimbModel "1" *-- "2" Forest : missing and extra
+    LimbValidator ..> ValidationContext : reads
+    LimbValidator ..> ValidationReport : returns
+
+    MeshRunner ..> Mesh : builds
+    Mesh "1" --> "1" Skeleton : bound to
+
+    LiveController *-- WebcamCapture
+    LiveController o-- HumanPoseExtractor
+    LiveController *-- Retargeter
+    LiveController *-- MeshDeformer
+    LiveController *-- LiveRenderer
+    LiveController o-- Recorder
+    HumanPoseExtractor <|.. MediaPipeExtractor
+    HumanPoseExtractor <|.. CdoPoseExtractor
+    HumanPoseExtractor ..> HumanPose : returns
+    Retargeter ..> AngleCalculator : uses
+    AngleCalculator ..> HumanPose : reads
+    Retargeter "1" o-- "*" AngleMapping
+    AngleMapping --> Joint : drives
+    MeshDeformer ..> Mesh : deforms
+    LiveRenderer --> BackgroundLibrary : draws on
+
+    LiveController ..> ChatService : may use
+    ChatService --> ModerationFilter : checks with
+    ChatService --> TtsService : speaks with
+    CreatorPage ..> AlignmentCorrector : may use
+
+    PipelineError <|-- PoseServiceError
+    PoseServiceError <|-- PoseServiceUnavailable
+    PoseServiceError <|-- NoSkeletonDetected
+    PipelineError <|-- MeshFailed
+
+    style CreatorPage fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style CharacterLibrary fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PipelineRouter fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PipelineService fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Settings fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style SessionStore fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style FrameTransform fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style FrameReport fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Segmenter fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PoseEstimator fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style TorchServePoseEstimator fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PoseResult fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Skeleton fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Joint fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style JointStatus fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Bone fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Mesh fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style MeshRunner fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style LimbValidator fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PassthroughValidator fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PoseInkValidator fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style LimbModel fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style Forest fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style ValidationContext fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style ValidationReport fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PipelineError fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PoseServiceError fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style PoseServiceUnavailable fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style NoSkeletonDetected fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style MeshFailed fill:#fff3d6,stroke:#2b211c,stroke-width:2px
+    style LiveController fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style WebcamCapture fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style Recorder fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style HumanPoseExtractor fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style MediaPipeExtractor fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style CdoPoseExtractor fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style HumanPose fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style AngleCalculator fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style Retargeter fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style AngleMapping fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style MeshDeformer fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style LiveRenderer fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style ChatService fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style ModerationFilter fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style TtsService fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style BackgroundLibrary fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
+    style AlignmentCorrector fill:#eeeeee,stroke:#888888,stroke-width:2px,stroke-dasharray:5 5
