@@ -1,6 +1,6 @@
 # Doodlio × Meta AnimatedDrawings: implementation status
 
-Branch: `claude/quirky-johnson-bbfwwl` (nothing pushed to `main`/`develop`).
+Iteration 1 is tagged `iteration-1` (commit `2c2f91a` on `main`). Work was done on `claude/quirky-johnson-bbfwwl`, which is now merged into `main`.
 Meta repo (read-only reference clone): `/home/user/facebookresearch/AnimatedDrawings` @ `b859684`.
 Last updated: scope is now **everything up to the mesh bound over the body** (no animation, per the latest request). Pose model ran for real on CPU TorchServe (Victus 15).
 
@@ -118,3 +118,8 @@ pytest -m "not e2e"
 * Starter templates are 6 simple children's drawings from Meta's Amateur Drawings Dataset (CC BY-NC 4.0, attribution on the Templates page), cropped, paper turned white, 4 grey levels. They replace the synthetic ones. The deprecated `/api/analyze` baseline rejects 3 of them (odd poses), so the template test now checks that the creator accepts each one and its default frame has no warnings. Whether Meta's pose model gives a good skeleton on each has not been checked here (no pose server in the cloud sandbox).
 * Playful extras (all in `web/js/site.js`, plain JS): rotating "did you know?" tips and two toys (fidget spinner, bubble pop) in a card that appears only when the server takes over 0.7 s; Doodle, a corner mascot that cheers, worries and tells fun facts (not on the home page, which has its own big mascot); a page-flip wipe between pages; a sparkle trail behind the mouse with an on/off wand button in the nav; press the logo five times for a secret. All of them are skipped for visitors with reduced-motion set; the site is light-only.
 * Landing-page chips "Character Voice" and "Live Motion" are marked "soon"; "AI Rigging" is the real skeleton step.
+
+## Iteration 1 (tag `iteration-1`)
+- Scope: drawing -> manual frame -> Meta pose model -> skeleton and joint fix -> Meta mesh bound to the bones and drawn over the body. Animation is out of scope for this iteration.
+- Also in: neutral "take another look" limb check (bundled model, never blocks), restyled website (Home, creator, My Characters, Templates).
+- Known gap: GitHub Actions runs fail with `startup_failure` before any job starts (repo or account setting), so CI has not run green yet.
