@@ -1,0 +1,5 @@
+#!/bin/sh
+# usage: ./doodlio        (open the door on http://127.0.0.1:8000)     ./doodlio stop   (kill switch: stop the Modal app now)
+cd "$(dirname "$0")"
+if [ "$1" = "stop" ]; then MODAL_PROFILE=doodlio uv tool run modal app stop doodlio; exit; fi
+exec uv run --quiet --with httpx python doodlio_modal.py
