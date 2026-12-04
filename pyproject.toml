@@ -21,3 +21,9 @@ src = ["backend"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# Modal deployment scripts: long usage docstrings, FastAPI File() defaults and
+# best-effort cleanup inside short-lived containers.
+"deploy/modal/*.py" = ["E501", "SIM105", "SIM115", "B008", "E741"]
+
