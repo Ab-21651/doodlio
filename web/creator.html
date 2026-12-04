@@ -85,7 +85,7 @@
 
   <div class="panel" id="skeleton" hidden>
     <h1 style="font-size:2.2rem">Meet its skeleton</h1>
-    <p class="hint">Meta's pose model placed these joints. Drag any dot that is in the wrong place, then press <b>Looks right</b>.</p>
+    <p class="hint">Meta's pose model placed these joints. <b>Tap a dot</b> to learn its name. Drag any dot that is in the wrong place, then press <b>Looks right</b>.</p>
     <div class="framewrap">
       <div class="sk" id="skbox">
         <img id="skimg" alt="Your framed drawing" draggable="false">
@@ -98,9 +98,21 @@
         </ul>
         <div id="skreview" class="review" role="status" aria-live="polite" hidden>
           <p><b>Take another look at your picture.</b> Does your character have everything it needs: a head, two arms and two legs?</p>
+          <div class="howto">
+            <div class="vid">
+              <video id="howvid" src="media/how-to-draw.mp4" poster="media/how-to-draw-poster.jpg" muted playsinline preload="metadata"
+                aria-label="A hand draws a person: a head, a body, two arms and two legs"></video>
+              <span class="cap" id="howcap" aria-hidden="true"></span>
+              <button class="replay" id="howplay" type="button" aria-label="Play the drawing video again">↻ Watch again</button>
+            </div>
+            <ol class="parts" id="howparts" aria-label="A person needs">
+              <li data-at="0">Head</li><li data-at="1.5">Body</li><li data-at="3">Arm</li>
+              <li data-at="4.5">Arm</li><li data-at="5.6">Leg</li><li data-at="7">Leg</li>
+            </ol>
+          </div>
           <div class="actions">
             <button class="btn ghost" id="skfine">It looks fine to me</button>
-            <button class="btn" id="skretry">Try another picture</button>
+            <button class="btn" id="skretry">✏️ Redraw with help</button>
           </div>
         </div>
         <div id="skwarn" class="fwarn" role="status" aria-live="polite"></div>
