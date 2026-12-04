@@ -1,7 +1,10 @@
-"""Evidence figure for the mesh stage: framed drawing, Meta's mesh and the bone binding, side by side.
+"""Evidence figure for the mesh stage.
+
+Shows the framed drawing, Meta's mesh and the bone binding side by side.
 
 Usage: python evidence_mesh_figure.py SESSION_DIR OUT.jpg
-SESSION_DIR is a finished Doodlio session folder (framed.png, mesh_overlay.png, mesh_binding.png, mesh_state.json).
+SESSION_DIR is a finished Doodlio session folder
+(framed.png, mesh_overlay.png, mesh_binding.png, mesh_state.json).
 """
 
 from __future__ import annotations

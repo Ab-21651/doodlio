@@ -37,6 +37,10 @@
       c.classList.toggle('on', i === at); c.classList.toggle('done', i < at);
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    // a fun fact that fits this step, once the child has settled in (skipped if they already moved on,
+    // or while the "take another look" card and its video need their attention)
+    const tag = { choose: 'drawing', frame: 'drawing', skeleton: 'body', mesh: 'moving' }[step];
+    setTimeout(() => Doodlio.fact(tag, { gap: 12000, when: () => !$('#' + step).hidden && $('#skreview').hidden }), 2500);
   }
 
   /* ---------- 1. choose: upload / draw / template ---------- */
@@ -249,7 +253,78 @@
 
   /* ---------- 3. skeleton: preview, drag to correct, confirm ---------- */
   const svg = $('#sksvg'), NS = 'http://www.w3.org/2000/svg';
-  let sk = null, dragging = null;
+  let sk = null, dragging = null, downAt = null, moved = false;
+
+  /* "Take another look": a short video of a hand drawing a person, with the parts named as they
+     appear. Words come from here, not the video, so they are always spelled right. */
+  const vid = $('#howvid'), cap = $('#howcap'), parts = [...document.querySelectorAll('#howparts li')];
+  const CAPS = [[0, 'Head!'], [1.5, 'Body!'], [3, 'One arm'], [4.5, 'Two arms!'], [5.6, 'One leg'], [7, 'Two legs!'], [8.6, 'All done!']];
+  const SLOW = 0.8; // a little slower than the clip, so young eyes can follow the pen
+  function paintHow(done) {
+    const t = done ? Infinity : vid.currentTime;
+    let c = ''; for (const [at, s] of CAPS) if (t >= at) c = s;
+    cap.textContent = done ? 'Head, body, 2 arms, 2 legs!' : c;
+    parts.forEach((li) => li.classList.toggle('on', t >= +li.dataset.at + 0.3));
+  }
+  function playHow() {
+    vid.defaultPlaybackRate = vid.playbackRate = SLOW;
+    vid.currentTime = 0; paintHow(false);
+    vid.play().catch(() => paintHow(true)); // a browser that blocks playback still shows the checklist
+  }
+  function showHow() {
+    if (Doodlio.reduced) { vid.pause(); paintHow(true); $('#howplay').textContent = '▶ Watch'; return; } // no autoplay for reduced motion
+    playHow();
+  }
+  vid.addEventListener('timeupdate', () => paintHow(false));
+  vid.addEventListener('play', () => vid.parentElement.classList.add('playing'));
+  vid.addEventListener('pause', () => vid.parentElement.classList.remove('playing'));
+  vid.addEventListener('ended', () => paintHow(true));
+  vid.addEventListener('click', () => (vid.paused ? vid.play().catch(() => {}) : vid.pause()));
+  $('#howplay').addEventListener('click', () => { $('#howplay').textContent = '↻ Watch again'; playHow(); });
+
+  /* Tap a dot to learn what it is. Left and right are the character's own sides. */
+  const JOINT_NAMES = {
+    root: ['Hips', '🦴'], hip: ['Hips', '🦴'], torso: ['Chest', '👕'], neck: ['Head', '🙂'],
+    right_shoulder: ['Right shoulder', '💪'], right_elbow: ['Right elbow', '💪'], right_hand: ['Right hand', '✋'],
+    left_shoulder: ['Left shoulder', '💪'], left_elbow: ['Left elbow', '💪'], left_hand: ['Left hand', '✋'],
+    right_hip: ['Right hip', '🦴'], right_knee: ['Right knee', '🦵'], right_foot: ['Right foot', '🦶'],
+    left_hip: ['Left hip', '🦴'], left_knee: ['Left knee', '🦵'], left_foot: ['Left foot', '🦶'],
+  };
+  const jointName = (id) => (JOINT_NAMES[id] || [id.replace('_', ' '), ''])[0];
+  let nameTimer = null, sidesTold = false;
+  function sayName(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.rate = 0.9; u.pitch = 1.15;
+      speechSynthesis.speak(u);
+    } catch { /* no voice on this device: the label is enough */ }
+  }
+  function showName(c) {
+    svg.querySelectorAll('.jname').forEach((g) => g.remove());
+    svg.querySelectorAll('.jt.named').forEach((x) => x.classList.remove('named'));
+    const id = c.dataset.joint, [name, emoji] = JOINT_NAMES[id] || [jointName(id), ''];
+    const x = +c.getAttribute('cx'), y = +c.getAttribute('cy'), below = y < 110;
+    const g = document.createElementNS(NS, 'g'); g.setAttribute('class', 'jname'); g.setAttribute('aria-hidden', 'true');
+    const r = document.createElementNS(NS, 'rect'), t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', x); t.setAttribute('y', below ? y + 78 : y - 40); t.setAttribute('text-anchor', 'middle');
+    t.textContent = `${emoji} ${name}`.trim();
+    g.append(r, t); svg.appendChild(g);
+    const b = t.getBBox(), pad = 14;
+    const shift = Math.max(8 - (b.x - pad), 0) - Math.max(b.x + b.width + pad - 992, 0); // keep the label inside the picture
+    if (shift) t.setAttribute('x', x + shift);
+    const bb = t.getBBox();
+    r.setAttribute('x', bb.x - pad); r.setAttribute('y', bb.y - pad / 2); r.setAttribute('rx', 22);
+    r.setAttribute('width', bb.width + 2 * pad); r.setAttribute('height', bb.height + pad);
+    c.classList.add('named');
+    sayName(name);
+    if (!sidesTold && /^(left|right)_/.test(id)) {
+      sidesTold = true;
+      Doodlio.mascot.say('Left and right are your character’s own sides, like a friend facing you.');
+    }
+    clearTimeout(nameTimer);
+    nameTimer = setTimeout(() => { g.remove(); c.classList.remove('named'); }, 2600);
+  }
   async function openSkeleton() {
     $('#skimg').src = bust('framed.png');
     render(await call(`/sessions/${S.sid}/skeleton`));
@@ -271,23 +346,36 @@
       const c = document.createElementNS(NS, 'circle');
       c.setAttribute('class', `jt ${j.status}`); c.setAttribute('cx', j.x); c.setAttribute('cy', j.y); c.setAttribute('r', 15);
       c.dataset.joint = j.name; c.dataset.status = j.status;
-      const t = document.createElementNS(NS, 'title'); t.textContent = `${j.name.replace('_', ' ')} (${j.status})`; c.appendChild(t);
+      c.setAttribute('tabindex', '0'); c.setAttribute('role', 'button');
+      c.setAttribute('aria-label', `${jointName(j.name)}. Press Enter to hear its name, or drag it to move it.`);
+      const t = document.createElementNS(NS, 'title'); t.textContent = jointName(j.name); c.appendChild(t);
       svg.appendChild(c);
     });
     const bad = state.blockers || [];
-    $('#skwarn').textContent = bad.length ? `Some joints are marked missing (${bad.join(', ')}). Drag them to the right place, or press Looks right if they are fine.` : '';
+    $('#skwarn').textContent = bad.length ? `Some joints are marked missing (${bad.map(jointName).join(', ')}). Drag them to the right place, or press Looks right if they are fine.` : '';
     const v = state.validation || {};
-    $('#skreview').hidden = !(v.needs_review && !S.reviewSeen);
+    const show = !!(v.needs_review && !S.reviewSeen), wasShown = !$('#skreview').hidden;
+    $('#skreview').hidden = !show;
+    if (show && !wasShown) showHow(); // play once each time the card appears, not on every joint move
+    if (!show) vid.pause();
     $('#skinfo').textContent = `Joints from: ${state.pose_estimator}.` + (v.validated === false ? ' Limb checking is not switched on yet.' : '');
   }
+  const TAP = 10; // frame px: anything shorter than this is a tap (learn the name), not a drag
   svg.addEventListener('pointerdown', (e) => {
     const j = e.target.closest && e.target.closest('.jt'); if (!j) return;
-    dragging = j; svg.setPointerCapture(e.pointerId); e.preventDefault();
+    dragging = j; downAt = toFrame(e); moved = false; svg.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  svg.addEventListener('keydown', (e) => {
+    const j = e.target.closest && e.target.closest('.jt');
+    if (j && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); showName(j); }
   });
   const toFrame = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
   svg.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    const p = toFrame(e), x = Math.min(S.frame - 1, Math.max(0, p.x)), y = Math.min(S.frame - 1, Math.max(0, p.y));
+    const p = toFrame(e);
+    if (!moved && Math.hypot(p.x - downAt.x, p.y - downAt.y) < TAP) return; // still a tap
+    if (!moved) { moved = true; svg.querySelectorAll('.jname').forEach((g) => g.remove()); }
+    const x = Math.min(S.frame - 1, Math.max(0, p.x)), y = Math.min(S.frame - 1, Math.max(0, p.y));
     const me = dragging.dataset.joint;
     dragging.setAttribute('cx', x); dragging.setAttribute('cy', y);
     svg.querySelectorAll('.bone').forEach((l) => {
@@ -299,6 +387,7 @@
   const release = async () => {
     if (!dragging) return;
     const j = dragging; dragging = null;
+    if (!moved) { showName(j); return; } // a tap teaches the name and changes nothing
     try {
       render(await call(`/sessions/${S.sid}/skeleton`, json('PUT', { moves: { [j.dataset.joint]: [+j.getAttribute('cx'), +j.getAttribute('cy')] } })));
       $('#skstatus').textContent = '';
@@ -307,8 +396,15 @@
   svg.addEventListener('pointerup', release);
   svg.addEventListener('pointercancel', release);
   $('#skback').addEventListener('click', () => go('frame'));
-  $('#skfine').addEventListener('click', () => { S.reviewSeen = true; $('#skreview').hidden = true; });
-  $('#skretry').addEventListener('click', () => $('#startover').click());
+  $('#skfine').addEventListener('click', () => { S.reviewSeen = true; vid.pause(); $('#skreview').hidden = true; });
+  // Redraw with help: a fresh start on the drawing pad, with the person from the video to trace over
+  $('#skretry').addEventListener('click', async () => {
+    vid.pause();
+    await startOver();
+    showTab('draw');
+    setGuide('media/trace-person.png');
+    Doodlio.mascot.say('Trace over the faint person: a head, a body, two arms and two legs!');
+  });
   $('#skok').addEventListener('click', async () => {
     try {
       render(await call(`/sessions/${S.sid}/skeleton`, json('PUT', { confirm_all: true })));
@@ -361,14 +457,15 @@
       if (saved) { $('#cgo').hidden = false; $('#csave').disabled = true; Doodlio.mascot.cheer('Saved! Meet it in My Characters.'); }
     } catch { $('#cstatus').textContent = 'Could not save it. Is the session still open?'; }
   });
-  $('#startover').addEventListener('click', async () => {
+  $('#startover').addEventListener('click', () => startOver());
+  async function startOver() {
     if (S.sid) await call(`/sessions/${S.sid}`, { method: 'DELETE' }).catch(() => {});
     S.sid = null; S.reviewSeen = false; blob = null; $('#upPreview').hidden = true; file.value = '';
     $('#meshprev').innerHTML = '<span class="hint">Press “Build mesh” to wrap Meta\'s mesh around the drawing.</span>';
     $('#meshinfo').textContent = ''; $('#vwire').disabled = $('#vbind').disabled = true;
     $('#savebox').hidden = true; $('#csave').disabled = false; $('#cgo').hidden = true; $('#cname').value = '';
     refresh(); go('choose');
-  });
+  }
 
   showTab('upload');
 })();
