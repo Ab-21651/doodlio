@@ -75,6 +75,18 @@ frame is a framing aid, not a mask.
 
 Nothing here is downloaded automatically. Each step below is run by you.
 
+## Quick start on Windows
+
+1. Install Python 3.11 or 3.12 from python.org (tick "Add to PATH").
+2. `git clone https://github.com/Ab-21651/doodlio.git`
+3. Double-click **`Run Doodlio.bat`**. The first run installs the packages; the browser then
+   opens at http://127.0.0.1:8000. Close the window to stop Doodlio.
+
+Without the Modal token file it runs the **interface only**: every page works, and the skeleton
+step says the pose model is not available. With the token file at
+`%USERPROFILE%\.config\doodlio-modal.env` (ask the team; never commit it) it runs the full app,
+with the pose model and mesh builder on Modal (see `deploy/modal/README.md`).
+
 ## Setup
 
 ### 1. The app (no model, no renderer): enough to run most tests
