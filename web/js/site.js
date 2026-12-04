@@ -72,22 +72,67 @@
   }
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-pop]'); if (b) confetti(e.clientX, e.clientY, 14); });
 
-  /* ---------- "did you know?" tips, shown while the server works (and when you poke the mascot) ---------- */
-  const TIPS = [
-    'Doodlio looks for 16 joints in your drawing: head, neck, shoulders, elbows, hands, hips, knees and feet.',
-    'Animators call a skeleton like this a “rig”. Yours was found without you doing any rigging!',
-    'Your elbow bends like a door hinge, but your shoulder swings round in a circle.',
-    'Grown-ups have 206 bones. Babies are born with around 300 that slowly join together.',
-    'A mesh is a net of tiny triangles stretched over your drawing so it can bend.',
-    'Movies show about 24 pictures every second. Fast changes look like smooth movement.',
-    'Dark lines on plain paper are the easiest for Doodlio to read.',
-    'Wrong dot? Drag it. You are the boss of the skeleton.',
-    'Stick figures are great characters: simple drawings are the easiest to move.',
-    'A joint is where two bones meet. Knees, elbows and knuckles are all joints!',
-    'Every drawing is different: wobbly lines and odd proportions are welcome here.',
+  /* ---------- fun facts for ages 6-12: a big picture, one short line, sometimes a "Try it!" ----------
+     They pop up on their own at calm moments (and when you press the mascot), matched to the step
+     the child is on: drawing tips while framing, the body at the skeleton, movement at the mesh. */
+  const TOPICS = {
+    body: { label: 'Your body', icon: '🦴', color: '#ffe3dc' },
+    animals: { label: 'Animals', icon: '🐾', color: '#dff5e9' },
+    drawing: { label: 'Drawing', icon: '✏️', color: '#fff1bf' },
+    moving: { label: 'Moving pictures', icon: '🎬', color: '#e1effd' },
+  };
+  const FACTS = [
+    { id: 'b1', tag: 'body', pic: '🦴', text: 'You have more than 200 bones!' },
+    { id: 'b2', tag: 'body', pic: '👶🦴', text: 'Babies have even more bones than grown-ups!' },
+    { id: 'b3', tag: 'body', pic: '👂', text: 'Your smallest bone is inside your ear.' },
+    { id: 'b4', tag: 'body', pic: '🦵', text: 'Your biggest bone is in your leg.' },
+    { id: 'b5', tag: 'body', pic: '🦵🚪', text: 'Your knee bends like a door.', act: 'Bend your knee!' },
+    { id: 'b6', tag: 'body', pic: '🙆', text: 'Your shoulder can swing in a big circle.', act: 'Make a big arm circle!' },
+    { id: 'b7', tag: 'body', pic: '💪', text: 'Muscles pull your bones to make you move.', act: 'Make a muscle!' },
+    { id: 'b8', tag: 'body', pic: '✊❤️', text: 'Your heart is about as big as your fist.', act: 'Make a fist!' },
+    { id: 'b9', tag: 'body', pic: '🤸', text: 'Your arms stretch as wide as you are tall!', act: 'Stretch out wide!' },
+    { id: 'b10', tag: 'body', pic: '🖐️', text: 'Each hand has 27 bones.', act: 'Wiggle your fingers!' },
+    { id: 'a1', tag: 'animals', pic: '🦒', text: 'A giraffe has 7 neck bones, just like you!' },
+    { id: 'a2', tag: 'animals', pic: '🐙', text: 'An octopus has no bones at all!' },
+    { id: 'a3', tag: 'animals', pic: '🦈', text: 'A shark’s skeleton is bendy, like your ears!', act: 'Bend your ear gently!' },
+    { id: 'a4', tag: 'animals', pic: '🐍', text: 'A snake has hundreds of bones!' },
+    { id: 'a5', tag: 'animals', pic: '🐦', text: 'Birds have light bones to help them fly.' },
+    { id: 'd1', tag: 'drawing', pic: '⭕🙂', text: 'A circle makes a great head!' },
+    { id: 'd2', tag: 'drawing', pic: '✏️📏', text: 'Straight lines make arms and legs.' },
+    { id: 'd3', tag: 'drawing', pic: '🔺🟦⭕', text: 'Every drawing starts with simple shapes.' },
+    { id: 'd4', tag: 'drawing', pic: '🖍️⬛', text: 'Draw big and dark so Doodlio can see it!' },
+    { id: 'd5', tag: 'drawing', pic: '🧍✌️✌️', text: 'Remember: 2 arms and 2 legs!' },
+    { id: 'm1', tag: 'moving', pic: '🎬🖼️', text: 'Cartoons are lots of pictures shown very fast!' },
+    { id: 'm2', tag: 'moving', pic: '📖💨', text: 'Flip a book of drawings and they move!', act: 'Try a flip book at home!' },
+    { id: 'm3', tag: 'moving', pic: '🧍🦴', text: 'Your drawing gets a skeleton, just like you!' },
+    { id: 'm4', tag: 'moving', pic: '🕸️', text: 'A mesh is a net that helps your drawing bend.' },
   ];
-  let tipAt = Math.floor(Math.random() * TIPS.length);
-  const nextTip = () => TIPS[(tipAt = (tipAt + 1) % TIPS.length)];
+  const seen = new Set(store.get('doodlio.factsSeen', []));
+  function pickFact(tag) {
+    let pool = FACTS.filter((f) => !tag || f.tag === tag);
+    let fresh = pool.filter((f) => !seen.has(f.id));
+    if (!fresh.length) { pool.forEach((f) => seen.delete(f.id)); fresh = pool; } // saw them all: start again
+    const f = fresh[Math.floor(Math.random() * fresh.length)];
+    seen.add(f.id); store.set('doodlio.factsSeen', [...seen]);
+    return f;
+  }
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const emojiCount = (s) => (window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(s)].length : Math.ceil([...s].length / 2));
+  function factHTML(f, small = false) {
+    const tp = TOPICS[f.tag];
+    return `<div class="fact${small ? ' small' : ''}" style="--fc:${tp.color}">
+      <div class="fpic" data-n="${Math.min(3, emojiCount(f.pic))}" aria-hidden="true">${f.pic}</div>
+      <div class="ftxt"><span class="ftag">${tp.icon} ${tp.label}</span><p>${esc(f.text)}</p>${f.act ? `<span class="fact-act">👉 ${esc(f.act)}</span>` : ''}</div>
+    </div>`;
+  }
+  function speak(text) {
+    try {
+      if (!('speechSynthesis' in window)) return;
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.rate = 0.9; u.pitch = 1.15; speechSynthesis.speak(u);
+    } catch { /* no voice here: the card still shows */ }
+  }
+  const nextTip = () => pickFact();
 
   /* ---------- Doodle, the corner mascot: cheers, worries and chats ---------- */
   const mascot = (() => {
@@ -105,9 +150,51 @@
       cheer(text) { api.say(text, 'cheer'); },
       worry(text) { api.say(text, 'worried'); },
     };
-    pal.querySelector('.face').addEventListener('click', () => api.say(nextTip(), 'happy', 7000));
+    pal.querySelector('.face').addEventListener('click', () => { pal.classList.remove('talk'); facts.show(null, { force: true }); });
     if (!sessionStorage.getItem('doodlio.hello')) { try { sessionStorage.setItem('doodlio.hello', '1'); } catch { /* fine */ } setTimeout(() => api.say('Hi! I’m Doodle. Press me for a fun fact.'), 900); }
     return api;
+  })();
+
+  /* ---------- the fact card: pops up by itself at calm moments, on every page and screen size ---------- */
+  const facts = (() => {
+    const FIRST_MS = 15000, EVERY_MS = 70000, MIN_GAP_MS = 30000, SHOW_MS = 10000;
+    const hasPal = !!document.querySelector('.pal');
+    let card = null, hideT = null, lastTouch = Date.now(), holding = false;
+    const lastAt = () => +(sessionStorage.getItem('doodlio.factAt') || 0);
+    const markShown = () => { try { sessionStorage.setItem('doodlio.factAt', String(Date.now())); } catch { /* fine */ } };
+    ['pointerdown', 'keydown'].forEach((ev) => addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
+    const calm = () =>
+      !document.hidden && busyN === 0 && !document.querySelector('#fidget.on') && Date.now() - lastTouch > 1500 &&
+      !(document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)); // never while typing a name
+    function build() {
+      card = document.createElement('aside'); card.id = 'factpop'; card.className = hasPal ? 'above-pal' : '';
+      card.setAttribute('role', 'status'); card.setAttribute('aria-live', 'polite');
+      card.innerHTML = `<div class="fhead"><b>Did you know?</b>
+          <button type="button" class="fsay" aria-label="Read it to me">🔊</button>
+          <button type="button" class="fx" aria-label="Close">✕</button></div><div class="fbody"></div>
+        <button type="button" class="fmore">Another one ➜</button>`;
+      document.body.appendChild(card);
+      card.querySelector('.fx').addEventListener('click', hide);
+      card.querySelector('.fmore').addEventListener('click', () => show(card.dataset.tag || null, { force: true }));
+      card.querySelector('.fsay').addEventListener('click', () => speak(card.dataset.say || ''));
+      card.addEventListener('pointerenter', () => { holding = true; clearTimeout(hideT); }); // reading: stay open
+      card.addEventListener('pointerleave', () => { holding = false; clearTimeout(hideT); hideT = setTimeout(hide, 4000); });
+    }
+    function hide() { if (card) card.classList.remove('on'); clearTimeout(hideT); }
+    function show(tag, { force = false, when = null, gap = MIN_GAP_MS } = {}) {
+      if (!force && (!calm() || Date.now() - lastAt() < gap || (when && !when()))) return false;
+      if (!card) build();
+      const f = pickFact(tag);
+      card.dataset.tag = tag || ''; card.dataset.say = f.text + (f.act ? ' ' + f.act : '');
+      card.querySelector('.fbody').innerHTML = factHTML(f);
+      card.classList.remove('on'); void card.offsetWidth; card.classList.add('on'); // replay the pop-in
+      markShown(); clearTimeout(hideT);
+      if (!holding) hideT = setTimeout(hide, SHOW_MS);
+      return true;
+    }
+    // on their own: the first one soon after the page opens, then now and then while the child is around
+    setTimeout(function tick() { show(null); setTimeout(tick, EVERY_MS); }, Math.max(FIRST_MS, MIN_GAP_MS - (Date.now() - lastAt())));
+    return { show, hide };
   })();
 
   /* ---------- the toy card: fidget spinner or bubble pop, plus a tip, if the server takes a moment ---------- */
@@ -126,10 +213,10 @@
             <circle cx="0" cy="-34" r="5" fill="#fffdf6"/><circle cx="29.4" cy="17" r="5" fill="#fffdf6"/><circle cx="-29.4" cy="17" r="5" fill="#fffdf6"/>
           </g></g></svg><small class="cnt">Spins: 0 · drag, flick or press Space</small></div>
         <div class="toy" data-toy="pop" hidden><div class="sea" aria-label="Bubbles. Pop them!"></div><small class="cnt2">Popped: 0 · tap the bubbles</small></div>
-        <p class="tip"><b>Did you know?</b> <span></span></p>`;
+        <div class="tip" aria-live="polite"></div>`;
       document.body.appendChild(card);
       svg = card.querySelector('svg'); rot = card.querySelector('#fsp'); count = card.querySelector('.cnt');
-      sea = card.querySelector('.sea'); popCount = card.querySelector('.cnt2'); tipEl = card.querySelector('.tip span');
+      sea = card.querySelector('.sea'); popCount = card.querySelector('.cnt2'); tipEl = card.querySelector('.tip');
       card.querySelectorAll('.tt button').forEach((b) => b.addEventListener('click', () => {
         card.querySelectorAll('.tt button').forEach((x) => x.classList.toggle('on', x === b));
         card.querySelectorAll('.toy').forEach((x) => { x.hidden = x.dataset.toy !== b.dataset.t; });
@@ -178,7 +265,8 @@
       show() {
         if (!card) build();
         card.classList.add('on'); last = 0; if (!raf) raf = requestAnimationFrame(loop);
-        tipEl.textContent = nextTip(); clearInterval(tipTimer); tipTimer = setInterval(() => { tipEl.textContent = nextTip(); }, 6000);
+        const tip = () => { tipEl.innerHTML = factHTML(nextTip(), true); };
+        facts.hide(); tip(); clearInterval(tipTimer); tipTimer = setInterval(tip, 7000); // one fact at a time on screen
         if (!card.querySelector('[data-toy=pop]').hidden) startBubbles();
       },
       hide() { if (card) card.classList.remove('on'); clearInterval(tipTimer); stopBubbles(); },
@@ -265,5 +353,5 @@
     document.body.appendChild(s); s.addEventListener('animationend', () => s.remove());
   }, { passive: true });
 
-  window.Doodlio = { confetti, busy, store, chars, mascot, reduced };
+  window.Doodlio = { confetti, busy, store, chars, mascot, reduced, fact: facts.show, speak };
 })();
