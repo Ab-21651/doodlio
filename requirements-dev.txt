@@ -1,5 +1,5 @@
 -r requirements.txt
 pytest>=8
-ruff>=0.5
+ruff>=0.17.6
 playwright>=1.44
 scikit-learn>=1.4  # only to re-export the limb model and for its parity test
