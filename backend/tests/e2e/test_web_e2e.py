@@ -201,13 +201,52 @@ def test_review_prompt_appears_names_no_reason_and_never_blocks(page, base_url, 
         text = page.inner_text("#skreview")
         assert "Take another look" in text and "head, two arms and two legs" in text
         assert not any(w in text.lower() for w in ("missing", "extra", "wrong", "error"))
+        # the how-to-draw clip sits in the card, with the parts a person needs
+        assert page.get_attribute("#howvid", "src") == "media/how-to-draw.mp4"
+        assert page.locator("#howparts li").count() == 6
+        assert "Redraw with help" in page.inner_text("#skretry")
         page.screenshot(path=str(SHOTS / "creator-review.png"), full_page=True)
         page.click("#skfine")  # dismissed: it does not come back for this picture
         assert not page.is_visible("#skreview")
+        assert page.evaluate("document.querySelector('#howvid').paused")
         page.click("#skok")  # and nothing was blocked
         page.wait_for_selector("#mesh:not([hidden])")
     finally:
         svc.validator = original
+
+
+def test_redraw_with_help_opens_the_pad_with_a_tracing_guide(page, base_url, tmp_path):
+    svc = app.dependency_overrides[get_service]()
+    original, svc.validator = svc.validator, PoseInkValidator(always_flag_model(0.9, 0.9))
+    try:
+        page.goto(base_url + "/creator.html")
+        to_frame(page, png(Spec("dress", 2, 2, seed=5), tmp_path, "ok.png"))
+        zoom_in_to_character(page)
+        page.click("#fcontinue")
+        page.wait_for_selector("#skreview:not([hidden])")
+        page.click("#skretry")
+        page.wait_for_selector("#choose:not([hidden])")
+        assert page.is_visible("#pane-draw") and page.is_visible("#guideNote")
+        guide = page.evaluate("document.querySelector('#pad').style.backgroundImage")
+        assert "trace-person.png" in guide
+        assert page.is_disabled("#check")  # the guide is not part of the drawing
+    finally:
+        svc.validator = original
+
+
+def test_tapping_a_joint_shows_its_name_and_does_not_move_it(page, base_url, tmp_path):
+    page.goto(base_url + "/creator.html")
+    to_frame(page, png(Spec("dress", 2, 2, seed=5), tmp_path, "ok.png"))
+    zoom_in_to_character(page)
+    page.click("#fcontinue")
+    page.wait_for_selector("#skeleton:not([hidden])")
+    knee = page.locator("circle[data-joint=left_knee]")
+    before = (knee.get_attribute("cx"), knee.get_attribute("cy"))
+    knee.click()
+    page.wait_for_selector("#sksvg .jname")
+    assert "Left knee" in (page.text_content("#sksvg .jname") or "")
+    assert (knee.get_attribute("cx"), knee.get_attribute("cy")) == before
+    assert knee.get_attribute("data-status") != "user_confirmed"  # a tap is not a correction
 
 
 def test_drawn_character_reaches_the_frame_step(page, base_url):
