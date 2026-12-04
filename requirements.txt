@@ -1,7 +1,7 @@
 numpy>=1.26
 pillow>=10.3
 scipy>=1.11
-scikit-image>=0.22
+scikit-image>=0.26.0
 opencv-python-headless>=4.9
 fastapi>=0.110
 uvicorn[standard]>=0.29
