@@ -4,7 +4,7 @@
     ['index.html', '🏠', 'Home'], ['characters.html', '✏️', 'My Characters'], ['templates.html', '🎨', 'Templates'],
   ];
   const here = location.pathname.split('/').pop() || 'index.html';
-  const COLORS = ['#f26b57', '#f8c734', '#7bd9ae', '#6db6ee', '#9b8de0', '#f5a23a'];
+  const COLORS = ['#8E3B46', '#DAC2B2', '#707B6D', '#E3A63B', '#F7F2E0', '#8E3B46']; // the palette and its marigold accent
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const $$ = (s) => document.querySelectorAll(s);
 
@@ -76,10 +76,10 @@
      They pop up on their own at calm moments (and when you press the mascot), matched to the step
      the child is on: drawing tips while framing, the body at the skeleton, movement at the mesh. */
   const TOPICS = {
-    body: { label: 'Your body', icon: '🦴', color: '#ffe3dc' },
-    animals: { label: 'Animals', icon: '🐾', color: '#dff5e9' },
-    drawing: { label: 'Drawing', icon: '✏️', color: '#fff1bf' },
-    moving: { label: 'Moving pictures', icon: '🎬', color: '#e1effd' },
+    body: { label: 'Your body', icon: '🦴', color: '#ECD9CF' },
+    animals: { label: 'Animals', icon: '🐾', color: '#DCDDCB' },
+    drawing: { label: 'Drawing', icon: '✏️', color: '#EBE0CE' },
+    moving: { label: 'Moving pictures', icon: '🎬', color: '#E8E4D9' },
   };
   const FACTS = [
     { id: 'b1', tag: 'body', pic: '🦴', text: 'You have more than 200 bones!' },
@@ -206,11 +206,11 @@
       card = document.createElement('div'); card.id = 'fidget';
       card.innerHTML = `<div class="tt" role="group" aria-label="Pick a toy"><button type="button" data-t="spin" class="on">🌀 Spin</button><button type="button" data-t="pop">🫧 Pop</button></div>
         <div class="toy" data-toy="spin"><svg viewBox="-60 -60 120 120" tabindex="0" role="img" aria-label="Fidget spinner. Drag to spin it.">
-          <g id="fsp"><g stroke="#2b211c" stroke-width="3.5" stroke-linejoin="round">
+          <g id="fsp"><g stroke="#3A3D3A" stroke-width="3.5" stroke-linejoin="round">
             <path d="M0 0 L0 -34" stroke-width="22" stroke-linecap="round"/><path d="M0 0 L29.4 17" stroke-width="22" stroke-linecap="round"/><path d="M0 0 L-29.4 17" stroke-width="22" stroke-linecap="round"/>
-            <path d="M0 0 L0 -34" stroke-width="16" stroke-linecap="round" stroke="#f26b57"/><path d="M0 0 L29.4 17" stroke-width="16" stroke-linecap="round" stroke="#f8c734"/><path d="M0 0 L-29.4 17" stroke-width="16" stroke-linecap="round" stroke="#7bd9ae"/>
-            <circle r="13" fill="#fffdf6"/><circle r="5" fill="#6db6ee"/>
-            <circle cx="0" cy="-34" r="5" fill="#fffdf6"/><circle cx="29.4" cy="17" r="5" fill="#fffdf6"/><circle cx="-29.4" cy="17" r="5" fill="#fffdf6"/>
+            <path d="M0 0 L0 -34" stroke-width="16" stroke-linecap="round" stroke="#8E3B46"/><path d="M0 0 L29.4 17" stroke-width="16" stroke-linecap="round" stroke="#DAC2B2"/><path d="M0 0 L-29.4 17" stroke-width="16" stroke-linecap="round" stroke="#707B6D"/>
+            <circle r="13" fill="#F7F2E0"/><circle r="5" fill="#3A3D3A"/>
+            <circle cx="0" cy="-34" r="5" fill="#F7F2E0"/><circle cx="29.4" cy="17" r="5" fill="#F7F2E0"/><circle cx="-29.4" cy="17" r="5" fill="#F7F2E0"/>
           </g></g></svg><small class="cnt">Spins: 0 · drag, flick or press Space</small></div>
         <div class="toy" data-toy="pop" hidden><div class="sea" aria-label="Bubbles. Pop them!"></div><small class="cnt2">Popped: 0 · tap the bubbles</small></div>
         <div class="tip" aria-live="polite"></div>`;
@@ -287,24 +287,47 @@
     }
   }
 
-  /* ---------- page-flip: a coral sheet wipes across when you move between our pages ---------- */
+  /* ---------- page-flip: layered curtains rise when you move between our pages ---------- */
   const sheet = document.createElement('div'); sheet.id = 'flip'; sheet.setAttribute('aria-hidden', 'true');
-  sheet.innerHTML = '<div class="pencil">✏️</div><b>Doodlio</b>';
+  // two curtains (sand, then dotted burgundy) rise on a soft curve; the word slides in letter by letter,
+  // a marigold squiggle draws itself underneath and a small line says where you are going
+  const PAGE_NAMES = { '': 'Home', 'index.html': 'Home', 'characters.html': 'My Characters', 'templates.html': 'Templates', 'creator.html': 'The Creator' };
+  const pageName = (path) => PAGE_NAMES[path.split('/').pop()] || 'Doodlio';
+  sheet.innerHTML = '<i class="fl fl1"></i><i class="fl fl2"></i><div class="fc">' +
+    '<svg class="pen" viewBox="0 0 64 64" aria-hidden="true"><g transform="rotate(38 32 32)" stroke="#3A3D3A" stroke-width="2.6" stroke-linejoin="round">' +
+    '<rect x="24" y="5" width="16" height="36" rx="4" fill="#E3A63B"/><path d="M24 13h16" fill="none"/><rect x="24" y="5" width="16" height="8" rx="4" fill="#DAC2B2"/>' +
+    '<path d="M24 41h16l-8 15z" fill="#F7F2E0"/><path d="M29.6 50.5h4.8L32 56z" fill="#3A3D3A"/><path d="M32 17v20" stroke="#F7F2E0" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/></g></svg>' +
+    '<b class="word">' + 'Doodlio'.split('').map((c, i) => `<span class="ch" style="--i:${i}">${c}</span>`).join('') + '</b>' +
+    '<svg class="sq" viewBox="0 0 180 26" aria-hidden="true"><path pathLength="1" d="M5 15C22 3 36 25 54 14S86 3 104 14 138 25 175 11"/></svg>' +
+    '<small class="to"></small></div>';
   document.body.appendChild(sheet);
+  const toLabel = sheet.querySelector('.to');
   try {
     if (sessionStorage.getItem('doodlio.flip') && !reduced) { // we just arrived from another page of ours: uncover it
-      sessionStorage.removeItem('doodlio.flip'); sheet.classList.add('cover');
+      sessionStorage.removeItem('doodlio.flip'); toLabel.textContent = pageName(location.pathname); sheet.classList.add('cover');
       requestAnimationFrame(() => requestAnimationFrame(() => { sheet.classList.remove('cover'); sheet.classList.add('leave'); }));
-      setTimeout(() => sheet.classList.remove('leave'), 700);
+      setTimeout(() => sheet.classList.remove('leave'), 800);
     }
   } catch { /* storage blocked: no wipe, nothing lost */ }
+  // warm up the next page as soon as a pointer heads for a link, so it is ready when the curtain is up
+  const warmed = new Set();
+  const warm = (e) => {
+    const a = e.target.closest && e.target.closest('a[href]');
+    if (!a) return;
+    const u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || u.pathname === location.pathname || warmed.has(u.pathname)) return;
+    warmed.add(u.pathname);
+    const l = document.createElement('link'); l.rel = 'prefetch'; l.href = u.pathname; document.head.appendChild(l);
+  };
+  ['pointerover', 'focusin', 'touchstart'].forEach((t) => document.addEventListener(t, warm, { passive: true }));
   addEventListener('pageshow', (e) => { if (e.persisted) sheet.classList.remove('in', 'cover', 'leave'); });
   let navTimer = null;
   function flipTo(url) {
     if (reduced) { location.href = url; return; }
     try { sessionStorage.setItem('doodlio.flip', '1'); } catch { /* fine */ }
-    sheet.classList.add('in');
-    clearTimeout(navTimer); navTimer = setTimeout(() => { location.href = url; }, 260);
+    toLabel.textContent = pageName(new URL(url, location.href).pathname);
+    sheet.classList.remove('leave'); sheet.classList.add('in');
+    clearTimeout(navTimer); navTimer = setTimeout(() => { location.href = url; }, 470); // the moment the screen is covered
   }
 
   /* ---------- secret: press the logo five times ---------- */
@@ -327,7 +350,8 @@
     if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download')) return;
     const u = new URL(a.href, location.href);
     if (u.origin !== location.origin) return;
-    const same = u.pathname === location.pathname && u.search === location.search;
+    const home = (p) => p.replace(/\/index\.html$/, '/'); // "/" and "/index.html" are the same page
+    const same = home(u.pathname) === home(location.pathname) && u.search === location.search;
     if (same && (u.hash || u.href === location.href)) { if (!a.classList.contains('brand')) return; }
     if (a.classList.contains('brand')) { // five quick presses = the secret; one press still goes home
       e.preventDefault(); logoClicks++; clearTimeout(logoTimer); clearTimeout(navTimer);
